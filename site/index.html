@@ -60,19 +60,23 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
 <main>
 <section id="home">
   <h1>Jenkins → Docker → AWS EC2 pipeline</h1>
-  <p class="lead">Final project of Tsoft's DevOps bootcamp (December 2021). A Jenkins pipeline builds a Java app with Maven inside a container, tests it, packages it as a Docker image, pushes it to a private registry and deploys it to EC2 over SSH. Below is the real result of the last GitHub Actions run that rebuilt it.</p>
+  <p class="lead">Final project of Tsoft's DevOps bootcamp (December 2021). A four-stage Jenkins pipeline: <b>Build</b> packages a Java app with Maven inside a container and builds its Docker image, <b>Test</b> runs the JUnit tests, <b>Push</b> sends the image to a private registry on an AWS EC2 host, and <b>Deploy</b> starts it on that same host over SSH. Below is the real result of the last GitHub Actions run that rebuilt it.</p>
   <p><a href="https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/ci.yml"><img src="https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/ci.yml/badge.svg" alt="CI status"></a></p>
 
   <div class="card" aria-label="Pipeline diagram">
     <svg viewBox="0 0 900 230" role="img" aria-labelledby="dtitle">
-      <title id="dtitle">Pipeline stages: Build, Test and Image run in CI today; Push and Deploy need AWS</title>
+      <title id="dtitle">The four 2021 Jenkins stages in order: Build (Maven package, then Docker image), Test, Push and Deploy. Build and Test are reproduced in CI today; Push and Deploy need the EC2 host</title>
       <path class="flow" d="M160 80 H200"/><path class="flow" d="M340 80 H380"/><path class="flow off" d="M520 80 H560"/><path class="flow off" d="M700 80 H740"/>
-      <g class="stage ci pulse"><rect x="20" y="40" width="140" height="80" rx="10"/><text x="90" y="75">Build</text><text class="sub" x="90" y="97">mvn in maven:3-alpine</text></g>
-      <g class="stage ci pulse"><rect x="200" y="40" width="140" height="80" rx="10"/><text x="270" y="75">Test</text><text class="sub" x="270" y="97">6 JUnit tests</text></g>
-      <g class="stage ci pulse"><rect x="380" y="40" width="140" height="80" rx="10"/><text x="450" y="75">Image</text><text class="sub" x="450" y="97">docker compose build</text></g>
-      <g class="stage aws"><rect x="560" y="40" width="140" height="80" rx="10"/><text x="630" y="75">Push</text><text class="sub" x="630" y="97">registry :5000 on EC2</text></g>
-      <g class="stage aws"><rect x="740" y="40" width="140" height="80" rx="10"/><text x="810" y="75">Deploy</text><text class="sub" x="810" y="97">scp + ssh + compose up</text></g>
-      <g class="stage"><text class="sub" x="270" y="170">Reproduced on every push by scripts/verify.sh</text><text class="sub" x="720" y="170">Original 2021 Jenkins stages (need AWS)</text></g>
+      <rect x="10" y="12" width="340" height="122" rx="12" fill="none" stroke="var(--line)" stroke-dasharray="4 4"/>
+      <g class="stage"><text class="sub" x="180" y="30">stage Build</text></g>
+      <g class="stage ci pulse"><rect x="20" y="40" width="140" height="80" rx="10"/><text x="90" y="75">Package</text><text class="sub" x="90" y="97">mvn -DskipTests</text></g>
+      <g class="stage ci pulse"><rect x="200" y="40" width="140" height="80" rx="10"/><text x="270" y="75">Image</text><text class="sub" x="270" y="97">compose build</text></g>
+      <g class="stage ci pulse"><rect x="380" y="40" width="140" height="80" rx="10"/><text x="450" y="75">Test</text><text class="sub" x="450" y="97">6 JUnit tests</text></g>
+      <rect x="550" y="12" width="340" height="122" rx="12" fill="none" stroke="var(--off)" stroke-dasharray="4 4"/>
+      <g class="stage"><text class="sub" x="720" y="30">one EC2 host: registry + app</text></g>
+      <g class="stage aws"><rect x="560" y="40" width="140" height="80" rx="10"/><text x="630" y="75">Push</text><text class="sub" x="630" y="97">registry :5000</text></g>
+      <g class="stage aws"><rect x="740" y="40" width="140" height="80" rx="10"/><text x="810" y="75">Deploy</text><text class="sub" x="810" y="97">ssh + compose up</text></g>
+      <g class="stage"><text class="sub" x="270" y="170">Left to right: the original 2021 Jenkins order.</text><text class="sub" x="270" y="190">scripts/verify.sh reruns the green ones on every push</text><text class="sub" x="270" y="210">(it runs the tests before building the image)</text><text class="sub" x="720" y="170">Not reproducible without the</text><text class="sub" x="720" y="190">2021 AWS host and SSH key</text></g>
     </svg>
     <div class="legend"><span><i></i>runs in GitHub Actions today</span><span><i class="off"></i>needs the 2021 AWS setup</span></div>
   </div>
@@ -85,17 +89,18 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
 <section id="about">
   <h2>About</h2>
   <h3>What it is</h3>
-  <p>A complete CI/CD pipeline written as code in a declarative <code>jenkinsfile</code>. The Jenkins agent does not need Java or Maven installed: every build step runs in a container. Each image is tagged with the Jenkins build tag and the server deploys exactly that tag. The 2021 code is kept unchanged; in December 2026 I added a GitHub Actions workflow and one script that reproduce the stages that do not need AWS.</p>
+  <p>A complete CI/CD pipeline written as code in a declarative <code>jenkinsfile</code>. The Jenkins agent does not need Java or Maven installed: every build step runs in a container. Each image is tagged with Jenkins' <code>$BUILD_TAG</code> (<code>jenkins-&lt;job&gt;-&lt;build number&gt;</code>) and that tag is handed to the server as an environment variable. The server's own <code>docker-compose.yml</code> is not in the repo, so which image it finally ran cannot be checked from here. The 2021 code is kept unchanged; in December 2026 I added a GitHub Actions workflow and one script that reproduce the stages that do not need AWS.</p>
 
   <h3>Architecture</h3>
   <div class="scroll"><table>
-    <tr><th>Stage</th><th>File</th><th>What it does</th></tr>
-    <tr><td>Build</td><td><code>jenkins/build/mvn.sh</code></td><td>Runs Maven inside <code>maven:3-alpine</code> with <code>~/.m2</code> mounted as a cache volume.</td></tr>
-    <tr><td>Image</td><td><code>jenkins/build/build.sh</code>, <code>dockerfile-java</code>, <code>docker-compose-build.yml</code></td><td>Copies the jar and builds <code>app:$BUILD_TAG</code> on a JRE-only base image.</td></tr>
+    <tr><th>Jenkins stage</th><th>File</th><th>What it does</th></tr>
+    <tr><td>Build (1/2)</td><td><code>jenkins/build/mvn.sh</code></td><td>Runs <code>mvn -B -DskipTests clean package</code> inside <code>maven:3-alpine</code> with <code>~/.m2</code> mounted as a cache volume.</td></tr>
+    <tr><td>Build (2/2)</td><td><code>jenkins/build/build.sh</code>, <code>dockerfile-java</code>, <code>docker-compose-build.yml</code></td><td>Copies the jar and builds <code>app:$BUILD_TAG</code> on a JRE-only base image.</td></tr>
     <tr><td>Test</td><td><code>jenkins/test/test.sh</code></td><td><code>mvn test</code> in the same container: 6 JUnit tests of a small calculator class.</td></tr>
-    <tr><td>Push</td><td><code>jenkins/push/push.sh</code></td><td>Tags the image and pushes it to a private registry on EC2 (port 5000).</td></tr>
-    <tr><td>Deploy</td><td><code>jenkins/deploy/deploy.sh</code>, <code>publish</code></td><td>Copies the image name and tag plus a script with <code>scp</code>, runs it with <code>ssh</code>; the server runs <code>docker-compose up -d</code>.</td></tr>
+    <tr><td>Push</td><td><code>jenkins/push/push.sh</code></td><td>Tags the image and pushes it to the private registry (port 5000) on the EC2 host.</td></tr>
+    <tr><td>Deploy</td><td><code>jenkins/deploy/deploy.sh</code>, <code>publish</code></td><td>Copies a file with the image name and tag plus the <code>publish</code> script to the <em>same</em> host with <code>scp</code> and runs it with <code>ssh</code>; <code>publish</code> sets <code>REGISTRY=localhost:5000</code>, <code>IMAGE</code> and <code>TAG</code> and runs <code>docker-compose up -d</code>.</td></tr>
   </table></div>
+  <p>The <code>jenkinsfile</code> has 4 stages; the image is built inside the Build stage. The registry and the app ran on one EC2 instance: <code>publish</code> pulls from <code>localhost:5000</code>. Real host names are replaced by <code>ec2-host.example.com</code>.</p>
 
   <h3>Tools</h3>
   <div class="scroll"><table>
@@ -110,14 +115,25 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
     <tr><td><code>maven:3-alpine</code></td><td>Official Maven + JDK 8 image</td><td>Build and test environment</td><td>Builds that do not depend on the agent</td></tr>
     <tr><td><code>openjdk:8-jre-alpine</code> / <code>eclipse-temurin:8-jre-alpine</code></td><td>JRE-only base images</td><td>Base of the app image; the first one is gone from Docker Hub, so the script tags the second with the old name</td><td>Small runtime images without build tools</td></tr>
     <tr><td>Docker Compose</td><td>Multi-container definitions in YAML</td><td>Builds the image and starts it on the server</td><td>Describing build and run in one file</td></tr>
-    <tr><td>Docker Registry</td><td>Image storage server</td><td>Private registry on EC2, port 5000</td><td>Distributing private images</td></tr>
-    <tr><td>AWS EC2</td><td>Amazon virtual machines</td><td>One instance for the registry, one for the app</td><td>Cloud servers</td></tr>
-    <tr><td>SSH / SCP</td><td>Encrypted remote shell and file copy</td><td>Ships the tag and the publish script, then runs it</td><td>Agentless deploys</td></tr>
+    <tr><td>Docker Hub</td><td>Public image registry</td><td>Source of <code>maven:3-alpine</code> and <code>eclipse-temurin:8-jre-alpine</code> (and of <code>openjdk:8-jre-alpine</code> in 2021)</td><td>Pulling official base images</td></tr>
+    <tr><td>Docker Registry</td><td>Image storage server</td><td>Private registry on port 5000 of the EC2 host; <code>push.sh</code> pushes to it and <code>publish</code> pulls from <code>localhost:5000</code></td><td>Distributing private images</td></tr>
+    <tr><td>AWS EC2</td><td>Amazon virtual machines</td><td>A single instance that ran both the registry and the app</td><td>Cloud servers</td></tr>
+    <tr><td>SSH / SCP</td><td>Encrypted remote shell and file copy</td><td>Ships <code>/tmp/.auth</code> and the publish script, then runs it</td><td>Agentless deploys</td></tr>
     <tr><td>Bash</td><td>Unix shell</td><td>Every stage script and <code>verify.sh</code></td><td>Gluing CLI tools together</td></tr>
+    <tr><td><code>sed</code></td><td>Stream text editor</td><td>In <code>publish</code>, reads the image name and tag from lines 1 and 2 of <code>/tmp/.auth</code></td><td>Extracting text in scripts</td></tr>
+    <tr><td><code>grep</code></td><td>Pattern search</td><td>In <code>verify.sh</code>, checks that <code>junit/Calculadora.class</code> is inside the jar</td><td>Asserting on command output</td></tr>
+    <tr><td><code>unzip</code></td><td>ZIP lister and extractor</td><td>In <code>verify.sh</code>, <code>unzip -l</code> lists the jar (a ZIP) inside the image</td><td>Inspecting Java artifacts</td></tr>
+    <tr><td><code>tee</code></td><td>Copies input to output and a file</td><td>In <code>pages.yml</code>, saves the <code>verify.sh</code> log as <code>verify-log.txt</code> for this page</td><td>Keeping logs while showing them</td></tr>
+    <tr><td><code>cp</code>, <code>chmod</code>, <code>mkdir</code></td><td>Basic Unix utilities</td><td>Copy the jar, <code>chmod -R 777 *</code> in the Build stage, create <code>/app</code> in the Dockerfile</td><td>Preparing files for the build</td></tr>
     <tr><td>Git &amp; GitHub</td><td>Version control and code hosting</td><td>History since 2021, CI and this page</td><td>Collaboration and audit trail</td></tr>
     <tr><td>GitHub Actions</td><td>CI/CD built into GitHub</td><td>Reruns build, tests and image build on every push</td><td>CI without running a Jenkins server</td></tr>
+    <tr><td><code>actions/checkout</code></td><td>Official GitHub action</td><td>Checks out the repo in both workflows</td><td>Giving the job the code</td></tr>
+    <tr><td><code>actions/upload-artifact</code></td><td>Official GitHub action</td><td>Saves the JUnit XML as the <code>surefire-reports</code> artifact in <code>ci.yml</code></td><td>Downloading results of a run</td></tr>
+    <tr><td><code>actions/configure-pages</code></td><td>Official GitHub action</td><td>Prepares the Pages deployment</td><td>Setting up Pages from a workflow</td></tr>
+    <tr><td><code>actions/upload-pages-artifact</code></td><td>Official GitHub action</td><td>Packages <code>site/</code> with <code>report.json</code> and the log</td><td>Handing the site to the deploy job</td></tr>
+    <tr><td><code>actions/deploy-pages</code></td><td>Official GitHub action</td><td>Publishes that package to the <code>github-pages</code> environment</td><td>Deploying the site</td></tr>
     <tr><td>GitHub Pages</td><td>Static hosting</td><td>Hosts this page with the real report</td><td>Free docs and demos</td></tr>
-    <tr><td>Python</td><td>Scripting language</td><td>Turns Surefire XML into <code>report.json</code> in the Pages workflow</td><td>Transforming CI data</td></tr>
+    <tr><td>Python</td><td>Scripting language</td><td>Turns Surefire XML into <code>report.json</code> in the Pages workflow (standard library only)</td><td>Transforming CI data</td></tr>
     <tr><td>Mermaid</td><td>Diagrams as text</td><td>Flow diagram in the README</td><td>Diagrams versioned with code</td></tr>
     <tr><td>HTML, CSS, JavaScript</td><td>Web platform</td><td>This page: CSS-animated SVG and the report loader, no frameworks</td><td>A dependency-free page</td></tr>
   </table></div>
@@ -128,7 +144,7 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
     <tr><td>CI/CD</td><td>Every Jenkins build compiles, tests, publishes and deploys; GitHub Actions repeats build, tests and image on every push.</td></tr>
     <tr><td>Pipeline as Code</td><td>The pipeline lives in <code>jenkinsfile</code> and <code>.github/workflows/</code>.</td></tr>
     <tr><td>Containerized builds</td><td>Maven runs in a fixed image, not on the agent.</td></tr>
-    <tr><td>Versioned, immutable artifacts</td><td>Images are tagged with <code>$BUILD_TAG</code>; the server deploys that exact tag.</td></tr>
+    <tr><td>Versioned artifacts (partly)</td><td>Each build tags its image with a new <code>$BUILD_TAG</code> and passes that tag to the server. Not immutable: the tag does not identify the commit, and the server's compose file is not in the repo, so deploying that exact tag cannot be verified. Using the commit hash is on the README's improvement list.</td></tr>
     <tr><td>Tests as a quality gate</td><td>The Test stage runs before Push and Deploy; in CI, <code>set -euo pipefail</code> stops at the first error.</td></tr>
     <tr><td>Minimal runtime image</td><td>The final image only carries the JRE and the jar.</td></tr>
     <tr><td>Docs as code</td><td>README with Mermaid and this page, built from the repo with the real CI report.</td></tr>

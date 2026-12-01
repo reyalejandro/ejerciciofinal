@@ -2,7 +2,7 @@
 echo "########################"
 echo "*** Preparing to push ***"
 echo "########################"
-REGISTRY="registry.example.com:5000"
+REGISTRY="ec2-host.example.com:5000"
 IMAGE="app"
 echo "*** Tagging image ***"
 docker tag $IMAGE:$BUILD_TAG $REGISTRY/$IMAGE:$BUILD_TAG

@@ -5,7 +5,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "== 1/3 Maven en contenedor (maven:3-alpine): compila, corre JUnit y arma el .jar"
-docker run --rm -v "$PWD/java-app":/app -w /app maven:3-alpine mvn -B package \n  -Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer.Slf4jMavenTransferListener=warn
+docker run --rm -v "$PWD/java-app":/app -w /app maven:3-alpine mvn -B package \
+  -Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer.Slf4jMavenTransferListener=warn
 
 echo "== 2/3 Imagen Docker con el dockerfile y el compose originales"
 # openjdk:8-jre-alpine (la base de 2021) ya no existe en Docker Hub. Para no reescribir

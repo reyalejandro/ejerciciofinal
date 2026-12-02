@@ -4,8 +4,9 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# maven:3-alpine (la de 2021) está deprecada; se usa su reemplazo mantenido, fijado por digest.
-MAVEN_IMAGE=maven:3.9.16-eclipse-temurin-8-alpine@sha256:8e0b107c27770360ff703b7eb08a69b2d659bf005e851be198a30154202b24ac
+# maven:3-alpine (la de 2021) está deprecada, y su par actual con JDK 8 en Alpine falló en el CI el
+# handshake TLS con Maven Central. Se usa la de JDK 17, fijada por digest; el pom compila para Java 8.
+MAVEN_IMAGE=maven:3.9.16-eclipse-temurin-17-alpine@sha256:b7c8d7298dbabbe750441736cd99a1d120a58083d5af8d2bd75a1624cfdd8f3a
 # openjdk:8-jre-alpine (la base del dockerfile de 2021) ya no existe en Docker Hub.
 JRE_IMAGE=eclipse-temurin:8-jre-alpine@sha256:92c08da6dd529a45c4f1a215460ba77f9c8e788df118d79c998963f0440af06f
 

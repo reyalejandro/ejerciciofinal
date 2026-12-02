@@ -46,7 +46,7 @@ jobs:
           assert cases, "no se encontraron reportes de JUnit"
           PY
       - name: Lo que se publica no lleva fechas
-        run: "! grep -nE '20[0-9]{2}-[01][0-9]-[0-3][0-9]' site/report.json site/verify-log.txt"
+        run: "! grep -nE '20[0-9]{2}-[01][0-9]-[0-3][0-9]|[0-3][0-9][-/][0-3][0-9][-/]20[0-9]{2}' site/report.json site/verify-log.txt"
       - name: Guardar la evidencia que publica la página
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -138,7 +138,7 @@ Salida esperada (líneas clave del log real del CI):
  app  Built
 == 3/3 La imagen arranca: JRE presente y la clase compilada dentro del .jar
 openjdk version "1.8.0_..."
-... junit/Calculadora.class
+junit/Calculadora.class
 == Informativo: el CMD original (java -jar) no tiene clase Main que ejecutar
 no main manifest attribute, in /app/app.jar
 OK: tests en verde, imagen app:local construida y verificada

@@ -35,7 +35,7 @@ YAML
 
 echo "== 3/3 La imagen arranca: JRE presente y la clase compilada dentro del .jar"
 docker run --rm --entrypoint sh app:local -c \
-  'java -version && unzip -l /app/app.jar | grep "junit/Calculadora.class"'
+  'java -version && unzip -l /app/app.jar | grep -o "junit/Calculadora.class"'
 
 echo "== Informativo: el CMD original (java -jar) no tiene clase Main que ejecutar"
 docker run --rm app:local 2>&1 || true

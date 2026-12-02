@@ -91,7 +91,7 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
 <section id="about">
   <h2>About</h2>
   <h3>What it is</h3>
-  <p>A complete CI/CD pipeline written as code in a declarative <code>jenkinsfile</code>. The Jenkins agent does not need Java or Maven installed: every build step runs in a container. Each image is tagged with Jenkins' <code>$BUILD_TAG</code> (<code>jenkins-&lt;job&gt;-&lt;build number&gt;</code>) and that tag is handed to the server as an environment variable. The server's own <code>docker-compose.yml</code> is not in the repo, so which image it finally ran cannot be checked from here. The 2021 code is kept unchanged; in December 2026 I added a GitHub Actions workflow and one script that reproduce the stages that do not need AWS.</p>
+  <p>A complete CI/CD pipeline written as code in a declarative <code>jenkinsfile</code>. The Jenkins agent does not need Java or Maven installed: every build step runs in a container. Each image is tagged with Jenkins' <code>$BUILD_TAG</code> (<code>jenkins-&lt;job&gt;-&lt;build number&gt;</code>) and that tag is handed to the server as an environment variable. The server's own <code>docker-compose.yml</code> is not in the repo, so which image it finally ran cannot be checked from here. The 2021 code is kept unchanged; later I added a GitHub Actions workflow and one script that reproduce the stages that do not need AWS.</p>
 
   <h3>Architecture</h3>
   <div class="scroll" tabindex="0" role="region" aria-label="Jenkins stages and the files that implement them"><table>
@@ -153,11 +153,11 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
     <tr><td>Minimal runtime image</td><td>The final image only carries the JRE and the jar.</td></tr>
     <tr><td>Docs as code</td><td>README with Mermaid and this page, built from the repo with the report and log of the same CI run behind the badge.</td></tr>
     <tr><td>Supply-chain security (DevSecOps)</td><td>GitHub Actions pinned by commit SHA and Docker images in <code>verify.sh</code> pinned by digest, least-privilege permissions per job, Maven run as a non-root user, real hosts replaced by <code>example.com</code>.</td></tr>
-    <tr><td>Blameless postmortem (short form)</td><td>The README explains what broke when reproducing it in 2026 and how it was fixed, without rewriting the 2021 code.</td></tr>
+    <tr><td>Blameless postmortem (short form)</td><td>The README explains what broke when reproducing it and how it was fixed, without rewriting the 2021 code.</td></tr>
     <tr><td>Single main branch (trunk-based style)</td><td>All commits go to <code>main</code>; in a team I would add short pull requests gated by CI.</td></tr>
   </table></div>
 
-  <h3>What broke when reproducing it in 2026</h3>
+  <h3>What broke when reproducing it</h3>
   <p><code>openjdk:8-jre-alpine</code> no longer exists on Docker Hub and <code>maven:3-alpine</code> is deprecated; the stage scripts mount a hard-coded path from my 2021 machine; and the image's <code>java -jar</code> command prints <code>no main manifest attribute</code> because the sample app has no <code>main</code> method. The CI therefore checks the image by running <code>java -version</code> and finding the compiled class inside the jar.</p>
 
   <h3>How to run it</h3>
@@ -168,7 +168,7 @@ cd jenkins-docker-ec2-pipeline
   <p>Push and Deploy need the original AWS registry, server and SSH key, so they are not part of the CI. Source, full documentation (in Spanish) and history: <a href="https://github.com/reyalejandro/jenkins-docker-ec2-pipeline">github.com/reyalejandro/jenkins-docker-ec2-pipeline</a>.</p>
 </section>
 </main>
-<footer>Alejandro Rey · Tsoft DevOps bootcamp final project, 2021 · CI and page added in 2026</footer>
+<footer>Alejandro Rey · Tsoft DevOps bootcamp final project, 2021 · CI and page added later</footer>
 <script>
 (function(){
   var box=document.getElementById('report');

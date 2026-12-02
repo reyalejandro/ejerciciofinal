@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%232563eb%27/%3E%3Cpath d=%27M3 8h10M9 4l4 4-4 4%27 stroke=%27%23fff%27 stroke-width=%272%27 fill=%27none%27/%3E%3C/svg%3E">
 <title>Jenkins Docker EC2 Pipeline</title>
 <meta name="description" content="Jenkins CI/CD pipeline (2021): Maven in a container, Docker image, private registry and SSH deploy to AWS EC2. Build, tests and image reproduced today in GitHub Actions.">
 <style>
@@ -11,7 +12,7 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 header,main,footer{max-width:960px;margin:0 auto;padding:0 16px}
-nav{display:flex;gap:16px;padding:14px 0;border-bottom:1px solid var(--line)}
+nav{display:flex;flex-wrap:wrap;gap:8px 16px;padding:14px 0;border-bottom:1px solid var(--line)}
 nav a{color:var(--text);text-decoration:none;font-weight:600}
 nav a:hover{color:var(--accent)}
 nav .repo{margin-left:auto;font-weight:400;color:var(--muted)}
@@ -35,7 +36,7 @@ code{padding:1px 5px}
 pre{padding:12px;overflow:auto;max-height:420px;white-space:pre-wrap;overflow-wrap:anywhere}
 details summary{cursor:pointer;font-weight:600}
 svg{width:100%;min-width:780px;height:auto;display:block}
-caption{text-align:left;color:var(--muted);font-size:.9rem;padding:0 0 6px}
+.cap{color:var(--muted);font-size:.9rem;margin:16px 0 6px}
 .scroll:focus-visible,pre:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .stage rect{fill:var(--card);stroke:var(--line);stroke-width:2}
 .stage text{fill:var(--text);font:600 15px system-ui,sans-serif;text-anchor:middle}
@@ -57,7 +58,7 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
 </head>
 <body>
 <header>
-  <nav><a href="#home">Home</a><a href="#about">About</a><a class="repo" href="https://github.com/reyalejandro/jenkins-docker-ec2-pipeline">GitHub repo</a></nav>
+  <nav><b>jenkins-docker-ec2-pipeline</b><a href="#home">Home</a><a href="#about">About</a><a class="repo" href="https://github.com/reyalejandro/jenkins-docker-ec2-pipeline">Repository</a></nav>
 </header>
 <main>
 <section id="home">
@@ -85,7 +86,7 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
 
   <h2>Latest real test report</h2>
   <div class="card" id="report"><p>Loading the report of the last successful CI run…</p></div>
-  <details class="card"><summary>Full log of scripts/verify.sh from that CI run</summary><pre id="log" tabindex="0">Loading…</pre></details>
+  <details class="card"><summary>Full log of scripts/verify.sh from that CI run</summary><pre id="log" tabindex="0" lang="es">Loading…</pre></details>
 </section>
 
 <section id="about">
@@ -94,8 +95,8 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
   <p>A complete CI/CD pipeline written as code in a declarative <code>jenkinsfile</code>. The Jenkins agent does not need Java or Maven installed: every build step runs in a container. Each image is tagged with Jenkins' <code>$BUILD_TAG</code> (<code>jenkins-&lt;job&gt;-&lt;build number&gt;</code>) and that tag is handed to the server as an environment variable. The server's own <code>docker-compose.yml</code> is not in the repo, so which image it finally ran cannot be checked from here. The 2021 code is kept unchanged; later I added a GitHub Actions workflow and one script that reproduce the stages that do not need AWS.</p>
 
   <h3>Architecture</h3>
-  <div class="scroll" tabindex="0" role="region" aria-label="Jenkins stages and the files that implement them"><table>
-    <caption>Jenkins stages and the files that implement them</caption>
+  <p class="cap" id="cap-arch">Jenkins stages and the files that implement them</p>
+  <div class="scroll" tabindex="0" role="region" aria-labelledby="cap-arch"><table aria-labelledby="cap-arch">
     <tr><th>Jenkins stage</th><th>File</th><th>What it does</th></tr>
     <tr><td>Build (1/2)</td><td><code>jenkins/build/mvn.sh</code></td><td>Runs <code>mvn -B -DskipTests clean package</code> inside <code>maven:3-alpine</code> (2021) with <code>~/.m2</code> mounted as a cache volume.</td></tr>
     <tr><td>Build (2/2)</td><td><code>jenkins/build/build.sh</code>, <code>dockerfile-java</code>, <code>docker-compose-build.yml</code></td><td>Copies the jar and builds <code>app:$BUILD_TAG</code> on a JRE-only base image.</td></tr>
@@ -106,8 +107,8 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
   <p>The <code>jenkinsfile</code> has 4 stages; the image is built inside the Build stage. The registry and the app ran on one EC2 instance: <code>publish</code> pulls from <code>localhost:5000</code>. Real host names are replaced by <code>ec2-host.example.com</code>.</p>
 
   <h3>Tools</h3>
-  <div class="scroll" tabindex="0" role="region" aria-label="Tools used and what each one does here"><table>
-    <caption>Tools used and what each one does here</caption>
+  <p class="cap" id="cap-tools">Tools used and what each one does here</p>
+  <div class="scroll" tabindex="0" role="region" aria-labelledby="cap-tools"><table aria-labelledby="cap-tools">
     <tr><th>Tool</th><th>What it is</th><th>What it does here</th><th>What it is for</th></tr>
     <tr><td>Jenkins</td><td>CI/CD automation server</td><td>Runs the Build, Test, Push and Deploy stages</td><td>Automating builds and deploys on your own servers</td></tr>
     <tr><td>Jenkinsfile</td><td>Pipeline defined as Groovy code</td><td>Declares the 4 stages and the script each one runs</td><td>Versioning the pipeline with the app</td></tr>
@@ -116,7 +117,7 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
     <tr><td>Maven Surefire</td><td>Maven test runner plugin</td><td>Runs JUnit and writes the XML reports this page reads</td><td>Machine-readable test results</td></tr>
     <tr><td>JUnit 4.13.2</td><td>Unit testing framework</td><td>6 tests: add, subtract, multiply, divide and the stored answer</td><td>Catching regressions on every build</td></tr>
     <tr><td>Docker</td><td>Container engine</td><td>Runs Maven in a container and builds the app image</td><td>Same environment on every machine</td></tr>
-    <tr><td><code>maven:3-alpine</code> / <code>maven:3.9.16-eclipse-temurin-17-alpine</code></td><td>Official Maven images (JDK 8 / JDK 17)</td><td>Build and test environment; the first one (2021) is deprecated, so <code>verify.sh</code> uses the second, pinned by digest and run as your user; it still compiles for Java 8</td><td>Builds that do not depend on the agent</td></tr>
+    <tr><td><code>maven:3-alpine</code> / <code>maven:3.9.16-eclipse-temurin-17-alpine</code></td><td>Official Maven images (JDK 8 / JDK 17)</td><td>Build and test environment; the first one (2021) is deprecated and its current JDK 8 Alpine counterpart failed the TLS handshake with Maven Central, so <code>verify.sh</code> uses the second, pinned by digest and run as your user; it still compiles for Java 8</td><td>Builds that do not depend on the agent</td></tr>
     <tr><td><code>openjdk:8-jre-alpine</code> / <code>eclipse-temurin:8-jre-alpine</code></td><td>JRE-only base images</td><td>Base of the app image; the first one is gone from Docker Hub, so <code>verify.sh</code> swaps in the second (pinned by digest) with a named build context, without retagging anything</td><td>Small runtime images without build tools</td></tr>
     <tr><td>Docker Compose</td><td>Multi-container definitions in YAML</td><td>Builds the image and starts it on the server</td><td>Describing build and run in one file</td></tr>
     <tr><td>Docker Hub</td><td>Public image registry</td><td>Source of the Maven and <code>eclipse-temurin:8-jre-alpine</code> images (and of <code>openjdk:8-jre-alpine</code> in 2021)</td><td>Pulling official base images</td></tr>
@@ -142,8 +143,8 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
   </table></div>
 
   <h3>Methodologies and practices</h3>
-  <div class="scroll" tabindex="0" role="region" aria-label="Practices and how they are applied"><table>
-    <caption>Practices and how they are applied</caption>
+  <p class="cap" id="cap-prac">Practices and how they are applied</p>
+  <div class="scroll" tabindex="0" role="region" aria-labelledby="cap-prac"><table aria-labelledby="cap-prac">
     <tr><th>Practice</th><th>How it is applied</th></tr>
     <tr><td>CI/CD</td><td>Every Jenkins build compiles, tests, publishes and deploys; GitHub Actions repeats build, tests and image on every push.</td></tr>
     <tr><td>Pipeline as Code</td><td>The pipeline lives in <code>jenkinsfile</code> and <code>.github/workflows/</code>.</td></tr>
@@ -158,7 +159,7 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
   </table></div>
 
   <h3>What broke when reproducing it</h3>
-  <p><code>openjdk:8-jre-alpine</code> no longer exists on Docker Hub and <code>maven:3-alpine</code> is deprecated; the stage scripts mount a hard-coded path from my 2021 machine; and the image's <code>java -jar</code> command prints <code>no main manifest attribute</code> because the sample app has no <code>main</code> method. The CI therefore checks the image by running <code>java -version</code> and finding the compiled class inside the jar.</p>
+  <p><code>openjdk:8-jre-alpine</code> no longer exists on Docker Hub and <code>maven:3-alpine</code> is deprecated and its current JDK 8 Alpine counterpart failed the TLS handshake with Maven Central (now JDK 17, still compiling for Java 8); Maven ran as root in the container and left root-owned files in the mounted folder (now it runs as your user); the stage scripts mount a hard-coded path from my 2021 machine; and the image's <code>java -jar</code> command prints <code>no main manifest attribute</code> because the sample app has no <code>main</code> method. The CI therefore checks the image by running <code>java -version</code> and finding the compiled class inside the jar.</p>
 
   <h3>How to run it</h3>
   <p>Needs Docker with the <code>docker compose</code> plugin on Linux, macOS or WSL2:</p>
@@ -180,14 +181,14 @@ cd jenkins-docker-ec2-pipeline
     var stats=el('div',null,'stats');
     stats.append(stat(p+' / '+t.length,'JUnit tests passed',p===t.length?'pass':'fail'),stat(time.toFixed(3)+' s','test time'),
       stat(String(d.commit),'commit'));
-    var table=el('table');table.append(el('caption','JUnit test cases of this CI run'),row(['Class','Test','Result','Time'],'th'));
+    var cap=el('p','JUnit test cases of this CI run','cap');cap.id='cap-junit';var table=el('table');table.setAttribute('aria-labelledby','cap-junit');table.append(row(['Class','Test','Result','Time'],'th'));
     t.forEach(function(x){table.append(row([el('td',x.class),el('td',x.name),el('td',x.passed?'passed':'failed',x.passed?'pass':'fail'),el('td',x.time.toFixed(3)+' s')]))});
-    var wrap=el('div',null,'scroll');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','JUnit test cases');wrap.append(table);
+    var wrap=el('div',null,'scroll');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-labelledby','cap-junit');wrap.append(table);
     var link=el('a','Open this GitHub Actions run');if(/^https:\/\/github\.com\//.test(d.run))link.href=d.run;
     var lp=el('p');lp.append(link);
-    box.replaceChildren(stats,wrap,lp);
+    box.replaceChildren(stats,cap,wrap,lp);
   }).catch(function(){box.replaceChildren(el('p','The report is published by the Pages workflow from the last successful CI run and is not available in this copy. See the Actions tab of the repository.'))});
-  fetch('verify-log.txt',{cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.text()}).then(function(s){document.getElementById('log').textContent=s.replace(/\b20[2-9]\d-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?(?: UTC)?)?/g,'')}).catch(function(){document.getElementById('log').textContent='Log not available in this copy.'});
+  fetch('verify-log.txt',{cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.text()}).then(function(s){document.getElementById('log').textContent=s}).catch(function(){document.getElementById('log').textContent='Log not available in this copy.'});
 })();
 </script>
 </body>

@@ -1,14 +1,15 @@
 name: Pages
 
+# Publica site/ con la evidencia (report.json y log) de la última corrida exitosa de CI en main:
+# al terminar CI, o al cambiar sólo la página (CI ignora site/**).
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   push:
     branches: [main]
-    paths:
-      - "site/**"
-      - "java-app/**"
-      - "jenkins/build/**"
-      - "scripts/**"
-      - ".github/workflows/pages.yml"
+    paths: ["site/**", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -20,40 +21,38 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Sólo corridas de CI exitosas por push a main de este repo (nunca de pull requests).
+    if: >-
+      github.event_name != 'workflow_run' || (
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Correr la verificación y guardar el log para la página
-        run: |
-          set -o pipefail
-          ./scripts/verify.sh 2>&1 | tee site/verify-log.txt
-      - name: Resumen de JUnit en JSON para la página
+      - name: Bajar la evidencia de la corrida de CI
         env:
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
-          python3 - <<'PY'
-          import glob, json, os, datetime
-          import xml.etree.ElementTree as ET
-          cases = []
-          for f in glob.glob("java-app/target/surefire-reports/TEST-*.xml"):
-              for tc in ET.parse(f).getroot().iter("testcase"):
-                  failed = tc.find("failure") is not None or tc.find("error") is not None
-                  cases.append({"name": tc.get("name"), "class": tc.get("classname"),
-                                "time": float(tc.get("time") or 0), "passed": not failed})
-          json.dump({"generated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-                     "commit": os.environ["GITHUB_SHA"][:7], "run": os.environ["RUN_URL"],
-                     "tests": cases}, open("site/report.json", "w"), indent=2)
-          assert cases, "no se encontraron reportes de JUnit"
-          PY
-      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -b main -e push -s success -L 1 --json databaseId -q '.[0].databaseId')
+          fi
+          echo "Evidencia de https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
+          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n evidence -D site
+          test -s site/report.json && test -s site/verify-log.txt
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
 
   deploy:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       pages: write
       id-token: write

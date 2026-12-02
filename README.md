@@ -3,7 +3,7 @@
 [![CI](https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/ci.yml)
 [![Pages](https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/pages.yml/badge.svg)](https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/)
 
-> **English summary.** Final project of Tsoft's DevOps bootcamp (December 2021). A declarative Jenkins pipeline with four stages. **Build** packages a Java app with Maven inside a container (tests skipped) and builds its Docker image; **Test** then runs the JUnit tests in the same container; **Push** sends the image to a private registry on an AWS EC2 host; **Deploy** copies a script to that same host over SSH, which pulls the image from its own registry (`localhost:5000`) and starts it with docker-compose. The 2021 code is kept as it was. In December 2026 I added a GitHub Actions workflow and one script (`scripts/verify.sh`) that reproduce the parts that do not need AWS: Maven tests and packaging in the same `maven:3-alpine` container, and the Docker image built from the original Dockerfile and compose file. Live page with the latest real test report: **https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/**
+> **English summary.** Final project of Tsoft's DevOps bootcamp (December 2021). A declarative Jenkins pipeline with four stages. **Build** packages a Java app with Maven inside a container (tests skipped) and builds its Docker image; **Test** then runs the JUnit tests in the same container; **Push** sends the image to a private registry on an AWS EC2 host; **Deploy** copies a script to that same host over SSH, which pulls the image from its own registry (`localhost:5000`) and starts it with docker-compose. The 2021 code is kept as it was. In December 2026 I added a GitHub Actions workflow and one script (`scripts/verify.sh`) that reproduce the parts that do not need AWS: Maven tests and packaging in a container (the maintained Maven + JDK 8 image, since `maven:3-alpine` is deprecated), and the Docker image built from the original Dockerfile and compose file. The page shows the test report and log of the same CI run behind the badge. Live page with the latest real test report: **https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/**
 
 Ejercicio final del bootcamp DevOps de Tsoft (diciembre de 2021). El repositorio se llamaba `ejerciciofinal`.
 
@@ -80,8 +80,8 @@ git clone https://github.com/reyalejandro/jenkins-docker-ec2-pipeline.git && cd 
 
 [`scripts/verify.sh`](scripts/verify.sh) es lo mismo que corre el CI:
 
-1. `mvn -B package` dentro de `maven:3-alpine`: compila, corre las 6 pruebas JUnit y arma el `.jar`. A diferencia del `jenkinsfile`, acá las pruebas corren antes de armar la imagen.
-2. `docker compose build` con el `dockerfile-java` y el `docker-compose-build.yml` originales; queda la imagen `app:local`.
+1. `mvn -B package` dentro de `maven:3.9.16-eclipse-temurin-8-alpine` (el reemplazo mantenido de `maven:3-alpine`, fijado por digest) y con tu usuario, así `java-app/target` no queda de root: compila, corre las 6 pruebas JUnit y arma el `.jar`. A diferencia del `jenkinsfile`, acá las pruebas corren antes de armar la imagen.
+2. `docker compose build` con el `dockerfile-java` y el `docker-compose-build.yml` originales; queda la imagen `app:local`. Un build context con nombre (`additional_contexts`, pasado por stdin) reemplaza `openjdk:8-jre-alpine` por `eclipse-temurin:8-jre-alpine` fijada por digest sólo en ese build, sin retaguear imágenes en tu Docker.
 3. Arranca la imagen y comprueba que tiene el JRE (`java -version`) y la clase compilada dentro del `.jar`.
 4. Como dato, corre el `CMD` original y muestra su salida (ver «Qué salió mal»).
 
@@ -91,10 +91,10 @@ git clone https://github.com/reyalejandro/jenkins-docker-ec2-pipeline.git && cd 
 
 | Workflow | Cuándo corre | Qué hace |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | push a `main`, pull request, manual | Corre `scripts/verify.sh` y guarda los reportes de JUnit (`surefire-reports`) como artefacto. |
-| [`pages.yml`](.github/workflows/pages.yml) | push a `main` que toque `site/`, `java-app/`, `jenkins/build/`, `scripts/` o el propio workflow; manual | Corre la misma verificación, convierte los XML de Surefire en `report.json`, guarda el log y publica [`site/`](site/index.html) en GitHub Pages. La portada muestra ese reporte real. |
+| [`ci.yml`](.github/workflows/ci.yml) | push a `main` y pull request que no toquen sólo `site/` o `*.md`; manual | Corre `scripts/verify.sh` guardando su log, convierte los XML de Surefire en `report.json` y sube dos artefactos: `evidence` (`report.json` y el log) y `surefire-reports`. |
+| [`pages.yml`](.github/workflows/pages.yml) | al terminar bien `ci.yml` en un push a `main`; push a `main` que toque `site/` o el propio workflow; manual | No vuelve a correr nada: baja con `gh run download` el artefacto `evidence` de esa corrida de CI (o de la última exitosa en `main`) y publica [`site/`](site/index.html) en GitHub Pages. La portada muestra ese reporte y ese log. |
 
-Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`contents: read`; `pages: write` e `id-token: write` sólo en el job de deploy).
+Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`contents: read`; `actions: read` sólo para bajar el artefacto; `pages: write` e `id-token: write` sólo en el job de deploy). Los runners están fijados en `ubuntu-24.04`.
 
 ## Herramientas y metodologías
 
@@ -109,10 +109,10 @@ Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`c
 | Maven Surefire | Plugin de Maven que ejecuta las pruebas | Corre JUnit y escribe los reportes XML que lee la página | Reportes de pruebas que otras herramientas entienden |
 | JUnit 4 (4.13.2) | Framework de pruebas unitarias | 6 pruebas de suma, resta, multiplicación, división y memoria (`ans`) con `@Before`/`@After` | Verificar el código en cada build |
 | Docker | Motor de contenedores | Corre Maven en un contenedor y arma la imagen de la app | Mismo entorno en cualquier máquina |
-| `maven:3-alpine` | Imagen oficial de Maven con JDK 8 | Entorno de build y prueba; el agente no instala Java | Builds sin depender de lo instalado en el agente |
-| `openjdk:8-jre-alpine` / `eclipse-temurin:8-jre-alpine` | Imágenes base con sólo el JRE | Base de la imagen de la app; en 2026 la primera ya no existe y `verify.sh` usa la segunda con ese nombre | Imágenes de ejecución livianas, sin herramientas de build |
+| `maven:3-alpine` / `maven:3.9.16-eclipse-temurin-8-alpine` | Imágenes oficiales de Maven con JDK 8 | Entorno de build y prueba; el agente no instala Java. La primera (2021) está deprecada; `verify.sh` usa la segunda, fijada por digest | Builds sin depender de lo instalado en el agente |
+| `openjdk:8-jre-alpine` / `eclipse-temurin:8-jre-alpine` | Imágenes base con sólo el JRE | Base de la imagen de la app; en 2026 la primera ya no existe y `verify.sh` usa la segunda en su lugar con un build context con nombre | Imágenes de ejecución livianas, sin herramientas de build |
 | Docker Compose | Herramienta para definir contenedores en YAML | Construye la imagen (`docker-compose-build.yml`) y la levanta en el servidor (`docker-compose up -d`) | Describir build y ejecución en un archivo |
-| Docker Hub | Registro público de imágenes de Docker | De ahí salen `maven:3-alpine` y `eclipse-temurin:8-jre-alpine` (y salía `openjdk:8-jre-alpine` en 2021) | Bajar imágenes base oficiales |
+| Docker Hub | Registro público de imágenes de Docker | De ahí salen las imágenes de Maven y `eclipse-temurin:8-jre-alpine` (y salía `openjdk:8-jre-alpine` en 2021) | Bajar imágenes base oficiales |
 | Docker Registry | Servidor que guarda imágenes | Registry privado en el puerto 5000 de la instancia EC2; `push.sh` sube la imagen y `publish` la baja desde `localhost:5000` | Distribuir imágenes propias sin Docker Hub |
 | AWS EC2 | Máquinas virtuales de Amazon | Una sola instancia que corría el registry y la app | Servidores en la nube |
 | SSH / SCP | Acceso remoto y copia de archivos cifrados | `deploy.sh` copia `/tmp/.auth` y el script `publish` y lo ejecuta en el servidor | Desplegar en servidores sin agente |
@@ -120,19 +120,18 @@ Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`c
 | `sed` | Editor de texto por línea de comandos | En `publish`, `sed -n '1p'` y `sed -n '2p'` leen el nombre y el tag de la imagen de `/tmp/.auth` | Extraer o transformar texto en scripts |
 | `grep` | Buscador de patrones en texto | En `verify.sh` comprueba que `junit/Calculadora.class` esté dentro del `.jar` | Validar salidas de comandos |
 | `unzip` | Herramienta para listar y extraer archivos ZIP | En `verify.sh`, `unzip -l` lista el contenido del `.jar` (un ZIP) dentro de la imagen | Inspeccionar artefactos Java |
-| `tee` | Copia la entrada a la salida y a un archivo | En `pages.yml` guarda el log de `verify.sh` en `site/verify-log.txt` sin ocultarlo del log del CI | Guardar logs y verlos a la vez |
+| `tee` | Copia la entrada a la salida y a un archivo | En `ci.yml` guarda el log de `verify.sh` en `site/verify-log.txt` sin ocultarlo del log del CI | Guardar logs y verlos a la vez |
 | `cp`, `chmod`, `mkdir` | Utilidades básicas de Unix | `build.sh` y `verify.sh` copian el `.jar`; el stage Build hace `chmod -R 777 *`; el Dockerfile crea `/app` | Preparar archivos para el build |
 | Git y GitHub | Control de versiones y hosting de código | Historial desde 2021, CI y página | Colaborar y auditar cambios |
-| GitHub Actions | CI/CD integrado en GitHub | `ci.yml` y `pages.yml` reproducen build, prueba e imagen en cada push | CI sin mantener un servidor de Jenkins |
+| GitHub Actions | CI/CD integrado en GitHub | `ci.yml` reproduce build, prueba e imagen en cada push con cambios de código; `pages.yml` publica su evidencia | CI sin mantener un servidor de Jenkins |
 | `actions/checkout` | Acción oficial de GitHub | Baja el repo en el runner, en los dos workflows | Que el job tenga el código |
-| `actions/upload-artifact` | Acción oficial de GitHub | En `ci.yml` guarda `java-app/target/surefire-reports/` como el artefacto `surefire-reports` | Descargar reportes de una corrida |
-| `actions/configure-pages` | Acción oficial de GitHub | En `pages.yml` prepara la publicación en Pages | Configurar Pages desde un workflow |
-| `actions/upload-pages-artifact` | Acción oficial de GitHub | Empaqueta la carpeta `site/` (con `report.json` y el log) | Entregar el sitio al deploy |
+| `actions/upload-artifact` | Acción oficial de GitHub | En `ci.yml` guarda los reportes de JUnit (`surefire-reports`) y la evidencia de la página (`evidence`) | Descargar reportes de una corrida |
+| `actions/upload-pages-artifact` | Acción oficial de GitHub | Empaqueta la carpeta `site/` con `report.json` y el log bajados de la corrida de CI | Entregar el sitio al deploy |
 | `actions/deploy-pages` | Acción oficial de GitHub | Publica ese paquete en el entorno `github-pages` | Desplegar el sitio |
-| GitHub Pages | Hosting estático de GitHub | Publica `site/` con el reporte real del último deploy | Documentación y demos gratis |
-| Python | Lenguaje de scripting | En `pages.yml` convierte los XML de Surefire en `report.json` (con `xml.etree` y `json` de la biblioteca estándar) | Transformar datos de CI |
+| GitHub Pages | Hosting estático de GitHub | Publica `site/` con el reporte real de la última corrida de CI exitosa | Documentación y demos gratis |
+| Python | Lenguaje de scripting | En `ci.yml` convierte los XML de Surefire en `report.json` (con `xml.etree` y `json` de la biblioteca estándar) | Transformar datos de CI |
 | Mermaid | Diagramas escritos como texto | El diagrama de este README | Diagramas versionados con el código |
-| HTML, CSS y JavaScript | Tecnologías web | La página: diagrama SVG animado con CSS y lectura de `report.json` | Una página sin frameworks ni dependencias |
+| HTML, CSS y JavaScript | Tecnologías web | La página: diagrama SVG animado con CSS y lectura de `report.json` con DOM y `textContent` | Una página sin frameworks ni dependencias |
 
 ### Metodologías y prácticas
 
@@ -140,12 +139,12 @@ Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`c
 |---|---|
 | Integración y entrega continuas (CI/CD) | Cada build de Jenkins compila, prueba, publica la imagen y despliega; hoy GitHub Actions repite build, prueba e imagen en cada push. |
 | Pipeline as Code | El pipeline vive en el [`jenkinsfile`](jenkinsfile) y en `.github/workflows/`, versionado con la app. |
-| Builds en contenedores (entorno de build inmutable) | Maven corre en `maven:3-alpine`; el resultado no depende de lo que tenga instalado el agente. |
+| Builds en contenedores (entorno de build inmutable) | Maven corre en una imagen fija (`maven:3-alpine` en 2021; hoy su reemplazo fijado por digest); el resultado no depende de lo que tenga instalado el agente. |
 | Artefactos versionados (a medias) | Cada build etiqueta su imagen con `$BUILD_TAG` (`jenkins-<job>-<número>`), así que cada corrida produce un tag distinto, y `deploy.sh` le pasa ese tag al servidor. No es un artefacto inmutable: el tag no identifica el commit, y como el `docker-compose.yml` del servidor no está en el repo no se puede comprobar que se desplegara ese tag (ver «Qué mejoraría», punto 5). |
 | Pruebas automatizadas como compuerta de calidad | El stage Test corre antes de Push y Deploy: si falla, Jenkins no publica. En el CI, `set -euo pipefail` corta en el primer error. |
 | Imagen de ejecución mínima | La imagen final sólo lleva el JRE y el `.jar`, no Maven ni el JDK. |
-| Docs as code | README con Mermaid y una página generada desde el repo, con el reporte real del CI. |
-| Seguridad de la cadena de suministro (DevSecOps) | Acciones de GitHub fijadas por SHA y permisos mínimos por job. Los hosts reales se reemplazaron por `example.com`. |
+| Docs as code | README con Mermaid y una página generada desde el repo, con el reporte y el log de la misma corrida de CI que muestra el badge. |
+| Seguridad de la cadena de suministro (DevSecOps) | Acciones de GitHub fijadas por SHA, imágenes de `verify.sh` fijadas por digest, permisos mínimos por job y Maven sin root. Los hosts reales se reemplazaron por `example.com`. |
 | Postmortem sin culpables (formato breve) | La sección «Qué salió mal» describe qué falló, por qué y cómo se resolvió, sin reescribir el código de 2021. |
 | Trabajo sobre una sola rama (estilo trunk-based) | Todos los commits van a `main`. En un equipo agregaría pull requests cortos con el CI como check obligatorio. |
 
@@ -155,7 +154,7 @@ No apliqué Scrum ni Kanban: fue un trabajo individual de bootcamp.
 
 Problemas que aparecieron al reproducir y documentar el ejercicio en diciembre de 2026 (del 1 al 5, vistos en los logs del CI; el 6, en una revisión de la documentación):
 
-1. **La imagen base desapareció.** `openjdk:8-jre-alpine` ya no existe en Docker Hub (`not found`) y el build de la imagen fallaba. Para no tocar el Dockerfile histórico, `verify.sh` baja `eclipse-temurin:8-jre-alpine`, su reemplazo directo, y le pone localmente el nombre viejo.
+1. **La imagen base desapareció.** `openjdk:8-jre-alpine` ya no existe en Docker Hub (`not found`) y el build de la imagen fallaba. Para no tocar el Dockerfile histórico, `verify.sh` usaba `eclipse-temurin:8-jre-alpine`, su reemplazo directo, retagueada localmente con el nombre viejo; eso pisaba esa etiqueta en el Docker de quien lo corría, así que desde el 2/12/2026 el reemplazo se hace sólo dentro del build, con un build context con nombre.
 2. **Rutas fijas de mi máquina.** `mvn.sh` y `test.sh` montan `/home/alejandro/jenkins/pipeline/java-app`, así que sólo funcionaban en ese agente. `verify.sh` monta la carpeta del repo clonado.
 3. **El contenedor no ejecuta nada.** El `CMD` es `java -jar /app/app.jar`, pero el `.jar` no tiene `Main-Class` y `Calculadora` no tiene `main`: el log muestra `no main manifest attribute`. Por eso el CI verifica la imagen de otra forma (JRE presente y la clase dentro del `.jar`) y deja esa salida como dato.
 4. **`docker-compose` v1 ya no está en los runners.** Uso `docker compose` (v2), que lee el mismo archivo; avisa que el atributo `version` está obsoleto.

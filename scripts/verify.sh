@@ -11,8 +11,12 @@ MAVEN_IMAGE=maven:3.9.16-eclipse-temurin-17-alpine@sha256:b7c8d7298dbabbe7504417
 JRE_IMAGE=eclipse-temurin:8-jre-alpine@sha256:92c08da6dd529a45c4f1a215460ba77f9c8e788df118d79c998963f0440af06f
 
 echo "== 1/3 Maven en contenedor (${MAVEN_IMAGE%@*}, como tu usuario): compila, corre JUnit y arma el .jar"
+# Las dependencias quedan en tu ~/.m2/repository (como el mvn.sh de 2021); se crea antes para que no lo cree root.
+M2_REPO="$HOME/.m2/repository"
+mkdir -p "$M2_REPO"
 docker run --rm --user "$(id -u):$(id -g)" -e MAVEN_CONFIG=/tmp/.m2 \
-  -v "$PWD/java-app":/app -w /app "$MAVEN_IMAGE" mvn -B -Duser.home=/tmp package \
+  -v "$PWD/java-app":/app -v "$M2_REPO":/m2repo -w /app "$MAVEN_IMAGE" \
+  mvn -B -Duser.home=/tmp -Dmaven.repo.local=/m2repo -Daether.connector.http.retryHandler.count=5 package \
   -Dorg.slf4j.simpleLogger.log.org.apache.maven.cli.transfer.Slf4jMavenTransferListener=warn
 # Lo que escribe Maven en la carpeta montada tiene que quedar del usuario que corre el script.
 [ -O java-app/target ] || { echo "ERROR: java-app/target quedó de otro usuario (Maven corrió como root)" >&2; exit 1; }

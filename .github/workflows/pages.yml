@@ -1,6 +1,6 @@
 name: Pages
 
-# Publica site/ con la evidencia (report.json y log) de la última corrida exitosa de CI en main:
+# Publica site/ con la evidencia (report.json y log) de la última corrida exitosa de CI en main (push o manual):
 # al terminar CI, o al cambiar sólo la página (CI ignora site/**).
 on:
   workflow_run:
@@ -21,36 +21,51 @@ concurrency:
 
 jobs:
   build:
-    # Sólo corridas de CI exitosas por push a main de este repo (nunca de pull requests).
+    # Sólo corridas de CI exitosas en main de este repo, por push o manuales (nunca de pull requests).
     if: >-
       github.event_name != 'workflow_run' || (
       github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
+      contains(fromJSON('["push","workflow_dispatch"]'), github.event.workflow_run.event) &&
       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: read
+      actions: write # bajar el artefacto y, si venció, volver a correr ci.yml
+    outputs:
+      ok: ${{ steps.ev.outputs.ok }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Bajar la evidencia de la corrida de CI
+        id: ev
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
         run: |
           if [ -z "$RUN_ID" ]; then
-            RUN_ID=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -b main -e push -s success -L 1 --json databaseId -q '.[0].databaseId')
+            RUN_ID=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -b main -s success -L 20 --json databaseId,event -q '[.[] | select(.event == "push" or .event == "workflow_dispatch")][0].databaseId')
           fi
           echo "Evidencia de https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
-          gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n evidence -D site
-          test -s site/report.json && test -s site/verify-log.txt
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+          if gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n evidence -D site; then
+            test -s site/report.json && test -s site/verify-log.txt
+            echo ok=true >> "$GITHUB_OUTPUT"
+          elif [ "$GITHUB_EVENT_NAME" != workflow_run ]; then
+            # Los artefactos vencen a los 90 días: una CI nueva en main deja evidencia y vuelve a disparar este workflow.
+            echo "::warning::No hay evidencia vigente; se vuelve a correr ci.yml en main, que al terminar publica."
+            gh workflow run ci.yml -R "$GITHUB_REPOSITORY" --ref main
+          else
+            exit 1
+          fi
+      - if: steps.ev.outputs.ok == 'true'
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
 
   deploy:
     needs: build
+    if: needs.build.outputs.ok == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

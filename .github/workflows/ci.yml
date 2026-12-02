@@ -21,16 +21,19 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Maven test + package, docker build y prueba de la imagen (log para la página)
         run: |
           set -o pipefail
-          ./scripts/verify.sh 2>&1 | tee site/verify-log.txt
+          # El log se publica: sin la línea «Finished at» de Maven ni el time="..." de docker compose.
+          ./scripts/verify.sh 2>&1 | sed -E '/Finished at:/d; s/time="[^"]*" //' | tee site/verify-log.txt
       - name: Resumen de JUnit en JSON para la página
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           python3 - <<'PY'
-          import glob, json, os, datetime
+          import glob, json, os
           import xml.etree.ElementTree as ET
           cases = []
           for f in glob.glob("java-app/target/surefire-reports/TEST-*.xml"):
@@ -38,11 +41,12 @@ jobs:
                   failed = tc.find("failure") is not None or tc.find("error") is not None
                   cases.append({"name": tc.get("name"), "class": tc.get("classname"),
                                 "time": float(tc.get("time") or 0), "passed": not failed})
-          json.dump({"generated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-                     "commit": os.environ["GITHUB_SHA"][:7], "run": os.environ["RUN_URL"],
+          json.dump({"commit": os.environ["GITHUB_SHA"][:7], "run": os.environ["RUN_URL"],
                      "tests": cases}, open("site/report.json", "w"), indent=2)
           assert cases, "no se encontraron reportes de JUnit"
           PY
+      - name: Lo que se publica no lleva fechas
+        run: "! grep -nE '20[0-9]{2}-[01][0-9]-[0-3][0-9]' site/report.json site/verify-log.txt"
       - name: Guardar la evidencia que publica la página
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

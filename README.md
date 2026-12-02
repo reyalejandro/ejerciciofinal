@@ -41,6 +41,8 @@ flowchart LR
 
 ## Paso a paso
 
+Para reconstruir el proyecto de 0 a 100 (requisitos, orden de los archivos, comandos, salidas esperadas y errores del camino), ver [`docs/paso-a-paso.md`](docs/paso-a-paso.md).
+
 | Etapa | Archivo | Qué hace |
 |---|---|---|
 | Build (1/2) | [`jenkins/build/mvn.sh`](jenkins/build/mvn.sh) | Corre `mvn -B -DskipTests clean package` **dentro de un contenedor** `maven:3-alpine`, con `~/.m2` montado como volumen para no bajar las dependencias en cada build. |

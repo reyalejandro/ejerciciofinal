@@ -3,9 +3,9 @@
 [![CI](https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/ci.yml)
 [![Pages](https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/pages.yml/badge.svg)](https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/)
 
-> **English summary.** Final project of Tsoft's DevOps bootcamp (December 2021). A declarative Jenkins pipeline with four stages. **Build** packages a Java app with Maven inside a container (tests skipped) and builds its Docker image; **Test** then runs the JUnit tests in the same container; **Push** sends the image to a private registry on an AWS EC2 host; **Deploy** copies a script to that same host over SSH, which pulls the image from its own registry (`localhost:5000`) and starts it with docker-compose. The 2021 code is kept as it was. I later added a GitHub Actions workflow and one script (`scripts/verify.sh`) that reproduce the parts that do not need AWS: Maven tests and packaging in a container (a maintained Maven image with JDK 17, compiling for Java 8: `maven:3-alpine` is deprecated, and its current JDK 8 Alpine counterpart failed the TLS handshake with Maven Central), and the Docker image built from the original Dockerfile and compose file. The page shows the test report and log of the same CI run behind the badge. Live page with the latest real test report: **https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/**
+> **English summary.** Final project of Tsoft's DevOps bootcamp. A declarative Jenkins pipeline with four stages. **Build** packages a Java app with Maven inside a container (tests skipped) and builds its Docker image; **Test** then runs the JUnit tests in the same container; **Push** sends the image to a private registry on an AWS EC2 host; **Deploy** copies a script to that same host over SSH, which pulls the image from its own registry (`localhost:5000`) and starts it with docker-compose. The original code is kept as it was. I later added a GitHub Actions workflow and one script (`scripts/verify.sh`) that reproduce the parts that do not need AWS: Maven tests and packaging in a container (a maintained Maven image with JDK 17, compiling for Java 8: `maven:3-alpine` is deprecated, and its current JDK 8 Alpine counterpart failed the TLS handshake with Maven Central), and the Docker image built from the original Dockerfile and compose file. The page shows the test report and log of the same CI run behind the badge. Live page with the latest real test report: **https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/**
 
-Ejercicio final del bootcamp DevOps de Tsoft (diciembre de 2021). El repositorio se llamaba `ejerciciofinal`.
+Ejercicio final del bootcamp DevOps de Tsoft. El repositorio se llamaba `ejerciciofinal`.
 
 ## Qué resuelve
 
@@ -16,7 +16,7 @@ Llevar un cambio de código a un servidor sin pasos manuales: cada build de Jenk
 ```mermaid
 flowchart LR
   A[Git push] --> B[Jenkins]
-  subgraph Pipeline["jenkinsfile (2021)"]
+  subgraph Pipeline["jenkinsfile (original)"]
     subgraph BuildStage["stage Build"]
       C["mvn -DskipTests package<br/>en maven:3-alpine"]
       C --> D["docker-compose build<br/>imagen app:$BUILD_TAG"]
@@ -41,7 +41,7 @@ flowchart LR
 
 ## Paso a paso
 
-Para reconstruir el proyecto de 0 a 100 (requisitos, orden de los archivos, comandos, salidas esperadas y errores del camino), ver [`docs/paso-a-paso.md`](docs/paso-a-paso.md).
+Para reconstruir el proyecto de 0 a 100 (requisitos, orden de los archivos, comandos y salidas esperadas), ver [`docs/paso-a-paso.md`](docs/paso-a-paso.md).
 
 | Etapa | Archivo | Qué hace |
 |---|---|---|
@@ -82,7 +82,7 @@ git clone https://github.com/reyalejandro/jenkins-docker-ec2-pipeline.git && cd 
 
 [`scripts/verify.sh`](scripts/verify.sh) es lo mismo que corre el CI:
 
-1. `mvn -B package` dentro de `maven:3.9.16-eclipse-temurin-17-alpine` (imagen mantenida en lugar de la deprecada `maven:3-alpine`, fijada por digest; el `pom.xml` sigue compilando para Java 8) y con tu usuario, así `java-app/target` no queda de root: compila, corre las 6 pruebas JUnit y arma el `.jar`. Las dependencias quedan en tu `~/.m2/repository`, como en el `mvn.sh` de 2021, y Maven reintenta las descargas que fallan. A diferencia del `jenkinsfile`, acá las pruebas corren antes de armar la imagen.
+1. `mvn -B package` dentro de `maven:3.9.16-eclipse-temurin-17-alpine` (imagen mantenida en lugar de la deprecada `maven:3-alpine`, fijada por digest; el `pom.xml` sigue compilando para Java 8) y con tu usuario, así `java-app/target` no queda de root: compila, corre las 6 pruebas JUnit y arma el `.jar`. Las dependencias quedan en tu `~/.m2/repository`, como en el `mvn.sh` original, y Maven reintenta las descargas que fallan. A diferencia del `jenkinsfile`, acá las pruebas corren antes de armar la imagen.
 2. `docker compose build` con el `dockerfile-java` y el `docker-compose-build.yml` originales; queda la imagen `app:local`. Un build context con nombre (`additional_contexts`, pasado por stdin) reemplaza `openjdk:8-jre-alpine` por `eclipse-temurin:8-jre-alpine` fijada por digest sólo en ese build, sin retaguear imágenes en tu Docker.
 3. Arranca la imagen y comprueba que tiene el JRE (`java -version`) y la clase compilada dentro del `.jar`.
 4. Como dato, corre el `CMD` original y muestra su salida (ver «Qué salió mal»).
@@ -111,10 +111,10 @@ Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`c
 | Maven Surefire | Plugin de Maven que ejecuta las pruebas | Corre JUnit y escribe los reportes XML que lee la página | Reportes de pruebas que otras herramientas entienden |
 | JUnit 4 (4.13.2) | Framework de pruebas unitarias | 6 pruebas de suma, resta, multiplicación, división y memoria (`ans`) con `@Before`/`@After` | Verificar el código en cada build |
 | Docker | Motor de contenedores | Corre Maven en un contenedor y arma la imagen de la app | Mismo entorno en cualquier máquina |
-| `maven:3-alpine` / `maven:3.9.16-eclipse-temurin-17-alpine` | Imágenes oficiales de Maven (JDK 8 / JDK 17) | Entorno de build y prueba; el agente no instala Java. La primera (2021) está deprecada y su par actual con JDK 8 falló el handshake TLS con Maven Central; `verify.sh` usa la segunda, fijada por digest, y compila para Java 8 | Builds sin depender de lo instalado en el agente |
+| `maven:3-alpine` / `maven:3.9.16-eclipse-temurin-17-alpine` | Imágenes oficiales de Maven (JDK 8 / JDK 17) | Entorno de build y prueba; el agente no instala Java. La primera, la del código original, está deprecada y su par actual con JDK 8 falló el handshake TLS con Maven Central; `verify.sh` usa la segunda, fijada por digest, y compila para Java 8 | Builds sin depender de lo instalado en el agente |
 | `openjdk:8-jre-alpine` / `eclipse-temurin:8-jre-alpine` | Imágenes base con sólo el JRE | Base de la imagen de la app; hoy la primera ya no existe y `verify.sh` usa la segunda en su lugar con un build context con nombre | Imágenes de ejecución livianas, sin herramientas de build |
 | Docker Compose | Herramienta para definir contenedores en YAML | Construye la imagen (`docker-compose-build.yml`) y la levanta en el servidor (`docker-compose up -d`) | Describir build y ejecución en un archivo |
-| Docker Hub | Registro público de imágenes de Docker | De ahí salen las imágenes de Maven y `eclipse-temurin:8-jre-alpine` (y salía `openjdk:8-jre-alpine` en 2021) | Bajar imágenes base oficiales |
+| Docker Hub | Registro público de imágenes de Docker | De ahí salen las imágenes de Maven y `eclipse-temurin:8-jre-alpine` (y de ahí salía `openjdk:8-jre-alpine` en el código original) | Bajar imágenes base oficiales |
 | Docker Registry | Servidor que guarda imágenes | Registry privado en el puerto 5000 de la instancia EC2; `push.sh` sube la imagen y `publish` la baja desde `localhost:5000` | Distribuir imágenes propias sin Docker Hub |
 | AWS EC2 | Máquinas virtuales de Amazon | Una sola instancia que corría el registry y la app | Servidores en la nube |
 | SSH / SCP | Acceso remoto y copia de archivos cifrados | `deploy.sh` copia `/tmp/.auth` y el script `publish` y lo ejecuta en el servidor | Desplegar en servidores sin agente |
@@ -124,7 +124,7 @@ Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`c
 | `unzip` | Herramienta para listar y extraer archivos ZIP | En `verify.sh`, `unzip -l` lista el contenido del `.jar` (un ZIP) dentro de la imagen | Inspeccionar artefactos Java |
 | `tee` | Copia la entrada a la salida y a un archivo | En `ci.yml` guarda el log de `verify.sh` en `site/verify-log.txt` sin ocultarlo del log del CI | Guardar logs y verlos a la vez |
 | `cp`, `chmod`, `mkdir` | Utilidades básicas de Unix | `build.sh` y `verify.sh` copian el `.jar`; el stage Build hace `chmod -R 777 *`; el Dockerfile crea `/app` | Preparar archivos para el build |
-| Git y GitHub | Control de versiones y hosting de código | Historial desde 2021, CI y página | Colaborar y auditar cambios |
+| Git y GitHub | Control de versiones y hosting de código | Historial desde el código original, CI y página | Colaborar y auditar cambios |
 | GitHub Actions | CI/CD integrado en GitHub | `ci.yml` reproduce build, prueba e imagen en cada push con cambios de código; `pages.yml` publica su evidencia | CI sin mantener un servidor de Jenkins |
 | `actions/checkout` | Acción oficial de GitHub | Baja el repo en el runner, en los dos workflows | Que el job tenga el código |
 | `actions/upload-artifact` | Acción oficial de GitHub | En `ci.yml` guarda los reportes de JUnit (`surefire-reports`) y la evidencia de la página (`evidence`) | Descargar reportes de una corrida |
@@ -141,13 +141,13 @@ Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`c
 |---|---|
 | Integración y entrega continuas (CI/CD) | Cada build de Jenkins compila, prueba, publica la imagen y despliega; hoy GitHub Actions repite build, prueba e imagen en cada push. |
 | Pipeline as Code | El pipeline vive en el [`jenkinsfile`](jenkinsfile) y en `.github/workflows/`, versionado con la app. |
-| Builds en contenedores (entorno de build inmutable) | Maven corre en una imagen fija (`maven:3-alpine` en 2021; hoy su reemplazo fijado por digest); el resultado no depende de lo que tenga instalado el agente. |
+| Builds en contenedores (entorno de build inmutable) | Maven corre en una imagen fija (`maven:3-alpine` en el código original; hoy su reemplazo fijado por digest); el resultado no depende de lo que tenga instalado el agente. |
 | Artefactos versionados (a medias) | Cada build etiqueta su imagen con `$BUILD_TAG` (`jenkins-<job>-<número>`), así que cada corrida produce un tag distinto, y `deploy.sh` le pasa ese tag al servidor. No es un artefacto inmutable: el tag no identifica el commit, y como el `docker-compose.yml` del servidor no está en el repo no se puede comprobar que se desplegara ese tag (ver «Qué mejoraría», punto 5). |
 | Pruebas automatizadas como compuerta de calidad | El stage Test corre antes de Push y Deploy: si falla, Jenkins no publica. En el CI, `set -euo pipefail` corta en el primer error. |
 | Imagen de ejecución mínima | La imagen final sólo lleva el JRE y el `.jar`, no Maven ni el JDK. |
 | Docs as code | README con Mermaid y una página generada desde el repo, con el reporte y el log de la misma corrida de CI que muestra el badge. |
 | Seguridad de la cadena de suministro (DevSecOps) | Acciones de GitHub fijadas por SHA, imágenes de `verify.sh` fijadas por digest, permisos mínimos por job y Maven sin root. Los hosts reales se reemplazaron por `example.com`. |
-| Postmortem sin culpables (formato breve) | La sección «Qué salió mal» describe qué falló, por qué y cómo se resolvió, sin reescribir el código de 2021. |
+| Postmortem sin culpables (formato breve) | La sección «Qué salió mal» describe qué falló, por qué y cómo se resolvió, sin reescribir el código original. |
 | Trabajo sobre una sola rama (estilo trunk-based) | Todos los commits van a `main`. En un equipo agregaría pull requests cortos con el CI como check obligatorio. |
 
 No apliqué Scrum ni Kanban: fue un trabajo individual de bootcamp.
@@ -167,7 +167,7 @@ Problemas que aparecieron al reproducir y documentar el ejercicio (del 1 al 5, e
 
 ## Qué mejoraría
 
-Es un ejercicio de 2021 y lo dejo como estaba. Con lo que sé hoy:
+Es un ejercicio de bootcamp y lo dejo como estaba. Con lo que sé hoy:
 
 1. **Credenciales:** la clave SSH vivía en un archivo del agente. Hoy va en el almacén de credenciales de Jenkins y se usa con `sshagent`.
 2. **Permisos:** sacaría el `chmod -R 777` del stage Build.

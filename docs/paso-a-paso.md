@@ -2,7 +2,7 @@
 
 Guía para quien quiera reconstruir el proyecto sin contexto. Tiene dos partes:
 
-- **Parte A, lo original (diciembre de 2021, bootcamp DevOps de Tsoft):** la app Java, los scripts de `jenkins/` y el `jenkinsfile`. Ese código quedó como estaba.
+- **Parte A, lo original (bootcamp DevOps de Tsoft):** la app Java, los scripts de `jenkins/` y el `jenkinsfile`. Ese código quedó como estaba.
 - **Parte B, lo agregado más tarde:** `scripts/verify.sh`, los dos workflows de GitHub Actions, la página en `site/` y la documentación. Reproducen sin AWS lo que se puede reproducir.
 
 Cada paso sale de los archivos y de `git log`. Donde el repo no guarda algo (la configuración del agente de Jenkins, la instancia EC2, el `docker-compose.yml` del servidor), lo digo en vez de suponerlo.
@@ -18,9 +18,9 @@ Cada paso sale de los archivos y de `git log`. Donde el repo no guarda algo (la 
 | Docker con el plugin `docker compose` (v2), en Linux, macOS o WSL2 | Correr `scripts/verify.sh`. En Git Bash de Windows la conversión de rutas rompe el montaje del volumen | B |
 | Una cuenta de GitHub con Actions y Pages, y opcionalmente la CLI `gh` | CI, página y seguir las corridas desde la terminal | B |
 
-## Parte A: lo original (2021)
+## Parte A: lo original
 
-El historial de 2021 no registra el orden archivo por archivo: el primer commit (`d5ffd2e`) subió casi todo junto, `push.sh` llegó en un commit aparte (`f972e2a`, «Add files via upload») y el resto son correcciones. El orden de abajo es el de las dependencias: cada paso usa lo que armó el anterior.
+El historial del código original no registra el orden archivo por archivo: el primer commit (`d5ffd2e`) subió casi todo junto, `push.sh` llegó en un commit aparte (`f972e2a`, «Add files via upload») y el resto son correcciones. El orden de abajo es el de las dependencias: cada paso usa lo que armó el anterior.
 
 ### Paso 1. La app Java y sus pruebas
 
@@ -31,7 +31,7 @@ Archivos: [`java-app/pom.xml`](../java-app/pom.xml), [`Calculadora.java`](../jav
 - `Calculadora` suma, resta, multiplica, divide y guarda el último resultado en `ans`. No tiene `main` (eso trae un problema en el paso 3).
 - `CalculadoraTest` tiene 6 pruebas (`testSum`, `testAnsSum`, `testSub`, `testSumAgain`, `testDiv`, `testMulti`), con `@Before` creando una calculadora nueva para cada una.
 
-Cómo se prueba hoy, sin instalar Maven (la imagen de 2021, `maven:3-alpine`, está deprecada; uso la de `verify.sh`):
+Cómo se prueba hoy, sin instalar Maven (la imagen original, `maven:3-alpine`, está deprecada; uso la de `verify.sh`):
 
 ```bash
 docker run --rm --user "$(id -u):$(id -g)" -e MAVEN_CONFIG=/tmp/.m2 -v "$PWD/java-app":/app -w /app \
@@ -53,7 +53,7 @@ Archivo: [`jenkins/build/mvn.sh`](../jenkins/build/mvn.sh).
 - Qué hace: `docker run --rm -v /root/.m2:/root/.m2 -v $PROJ/java-app:/app -w /app maven:3-alpine "$@"`. Recibe el comando de Maven como argumentos (`"$@"`), así el mismo script sirve para cualquier fase.
 - Por qué: el agente no instala Java ni Maven, y el volumen `/root/.m2` guarda las dependencias entre builds para no bajarlas cada vez.
 - Uso en el pipeline: `./jenkins/build/mvn.sh mvn -B -DskipTests clean package`. Imprime `* Building jar!*` y deja el `.jar` en `java-app/target/`.
-- Lo que muestra el historial: la primera versión montaba `$PWD/java-app`; en `baa9571` y `5ee6184` pasó a una ruta absoluta del host, `/home/alejandro/jenkins/pipeline`, guardada en `PROJ`. El historial no dice por qué. Una causa habitual es que el Docker que recibe el `-v` resuelve la ruta en el host y no dentro del agente; el repo no guarda la configuración del agente para confirmarlo. Consecuencia: el script sólo funciona en esa máquina (ver «Errores», punto 2).
+- Lo que muestra el historial: la primera versión montaba `$PWD/java-app`; en `baa9571` y `5ee6184` pasó a una ruta absoluta del host, `/home/alejandro/jenkins/pipeline`, guardada en `PROJ`. El historial no dice por qué. Una causa habitual es que el Docker que recibe el `-v` resuelve la ruta en el host y no dentro del agente; el repo no guarda la configuración del agente para confirmarlo. Consecuencia: el script sólo funciona en esa máquina (ver [«Qué salió mal»](../README.md#qué-salió-mal-y-cómo-lo-resolví) del README, punto 2).
 
 ### Paso 3. La imagen de la app: `dockerfile-java`, `docker-compose-build.yml` y `build.sh`
 
@@ -172,14 +172,7 @@ Archivos: [`site/index.html`](../site/index.html) y [`.github/workflows/pages.ym
 
 ## Errores que aparecieron en el camino
 
-Tomados de «Qué salió mal» del README, con el paso donde aparecen:
-
-1. **La imagen base desapareció** (pasos 3 y 8). `openjdk:8-jre-alpine` da `not found` en Docker Hub. `verify.sh` la reemplaza por `eclipse-temurin:8-jre-alpine` sólo dentro del build, sin tocar el Dockerfile histórico.
-2. **Rutas fijas de una máquina** (pasos 2 y 4). `mvn.sh` y `test.sh` montan `/home/alejandro/jenkins/pipeline/java-app`. `verify.sh` monta la carpeta del repo clonado.
-3. **El contenedor no ejecuta nada** (paso 3). El `.jar` no tiene `Main-Class` y `Calculadora` no tiene `main`: `no main manifest attribute`. El CI verifica la imagen de otra forma (JRE presente y la clase dentro del `.jar`).
-4. **`docker-compose` v1 ya no está en los runners** (paso 8). Se usa `docker compose` v2, que lee el mismo archivo.
-5. **Una continuación de línea mal escapada** (paso 8). Maven recibió la fase `n`. Se vio en el CI y se corrigió en el commit siguiente.
-6. **Un servidor con dos nombres** (pasos 5 y 6). Al reemplazar los hosts reales se le puso un nombre al registry y otro al servidor de la app. Eran la misma instancia (`publish` baja de `localhost:5000`), y hoy `push.sh` y `deploy.sh` usan el mismo marcador.
+Están en un solo lugar: [«Qué salió mal y cómo lo resolví»](../README.md#qué-salió-mal-y-cómo-lo-resolví), en el README. Los «punto N» de esta guía remiten a esa lista.
 
 ## Qué se puede probar y qué no
 

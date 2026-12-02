@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%232563eb%27/%3E%3Cpath d=%27M3 8h10M9 4l4 4-4 4%27 stroke=%27%23fff%27 stroke-width=%272%27 fill=%27none%27/%3E%3C/svg%3E">
 <title>Jenkins Docker EC2 Pipeline</title>
-<meta name="description" content="Jenkins CI/CD pipeline (2021): Maven in a container, Docker image, private registry and SSH deploy to AWS EC2. Build, tests and image reproduced today in GitHub Actions.">
+<meta name="description" content="Jenkins CI/CD pipeline from a Tsoft bootcamp: Maven in a container, Docker image, private registry and SSH deploy to AWS EC2. Build, tests and image reproduced today in GitHub Actions.">
 <style>
 :root{--bg:#f7f7f5;--card:#fff;--text:#1b1d21;--muted:#5d636e;--line:#dcdde1;--accent:#2563eb;--ok:#15803d;--bad:#b91c1c;--off:#9aa0aa;--code:#f0f1f3}
 @media (prefers-color-scheme:dark){:root{--bg:#121417;--card:#1b1e23;--text:#e8eaed;--muted:#a0a6b0;--line:#30343b;--accent:#6ea0ff;--ok:#4ade80;--bad:#f87171;--off:#5b616b;--code:#23272e}}
@@ -63,12 +63,12 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
 <main>
 <section id="home">
   <h1>Jenkins → Docker → AWS EC2 pipeline</h1>
-  <p class="lead">Final project of Tsoft's DevOps bootcamp (December 2021). A four-stage Jenkins pipeline: <b>Build</b> packages a Java app with Maven inside a container and builds its Docker image, <b>Test</b> runs the JUnit tests, <b>Push</b> sends the image to a private registry on an AWS EC2 host, and <b>Deploy</b> starts it on that same host over SSH. Below is the real result of the last GitHub Actions run that rebuilt it.</p>
+  <p class="lead">Final project of Tsoft's DevOps bootcamp. A four-stage Jenkins pipeline: <b>Build</b> packages a Java app with Maven inside a container and builds its Docker image, <b>Test</b> runs the JUnit tests, <b>Push</b> sends the image to a private registry on an AWS EC2 host, and <b>Deploy</b> starts it on that same host over SSH. Below is the real result of the last GitHub Actions run that rebuilt it.</p>
   <p><a href="https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/ci.yml"><img src="https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/ci.yml/badge.svg" alt="CI status"></a></p>
 
   <div class="card" aria-label="Pipeline diagram">
     <div class="scroll" tabindex="0" role="region" aria-label="Pipeline diagram, scrolls sideways on small screens"><svg viewBox="0 0 900 230" role="img" aria-labelledby="dtitle">
-      <title id="dtitle">The four 2021 Jenkins stages in order: Build (Maven package, then Docker image), Test, Push and Deploy. Build and Test are reproduced in CI today; Push and Deploy need the EC2 host</title>
+      <title id="dtitle">The four original Jenkins stages in order: Build (Maven package, then Docker image), Test, Push and Deploy. Build and Test are reproduced in CI today; Push and Deploy need the EC2 host</title>
       <path class="flow" d="M160 80 H200"/><path class="flow" d="M340 80 H380"/><path class="flow off" d="M520 80 H560"/><path class="flow off" d="M700 80 H740"/>
       <rect x="10" y="12" width="340" height="122" rx="12" fill="none" stroke="var(--line)" stroke-dasharray="4 4"/>
       <g class="stage"><text class="sub" x="180" y="30">stage Build</text></g>
@@ -79,9 +79,9 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
       <g class="stage"><text class="sub" x="720" y="30">one EC2 host: registry + app</text></g>
       <g class="stage aws"><rect x="560" y="40" width="140" height="80" rx="10"/><text x="630" y="75">Push</text><text class="sub" x="630" y="97">registry :5000</text></g>
       <g class="stage aws"><rect x="740" y="40" width="140" height="80" rx="10"/><text x="810" y="75">Deploy</text><text class="sub" x="810" y="97">ssh + compose up</text></g>
-      <g class="stage"><text class="sub" x="270" y="170">Left to right: the original 2021 Jenkins order.</text><text class="sub" x="270" y="190">scripts/verify.sh reruns the green ones on every push</text><text class="sub" x="270" y="210">(it runs the tests before building the image)</text><text class="sub" x="720" y="170">Not reproducible without the</text><text class="sub" x="720" y="190">2021 AWS host and SSH key</text></g>
+      <g class="stage"><text class="sub" x="270" y="170">Left to right: the original Jenkins order.</text><text class="sub" x="270" y="190">scripts/verify.sh reruns the green ones on every push</text><text class="sub" x="270" y="210">(it runs the tests before building the image)</text><text class="sub" x="720" y="170">Not reproducible without the</text><text class="sub" x="720" y="190">original AWS host and SSH key</text></g>
     </svg></div>
-    <div class="legend"><span><i></i>runs in GitHub Actions today</span><span><i class="off"></i>needs the 2021 AWS setup</span></div>
+    <div class="legend"><span><i></i>runs in GitHub Actions today</span><span><i class="off"></i>needs the original AWS setup</span></div>
   </div>
 
   <h2>Latest real test report</h2>
@@ -92,13 +92,13 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
 <section id="about">
   <h2>About</h2>
   <h3>What it is</h3>
-  <p>A complete CI/CD pipeline written as code in a declarative <code>jenkinsfile</code>. The Jenkins agent does not need Java or Maven installed: every build step runs in a container. Each image is tagged with Jenkins' <code>$BUILD_TAG</code> (<code>jenkins-&lt;job&gt;-&lt;build number&gt;</code>) and that tag is handed to the server as an environment variable. The server's own <code>docker-compose.yml</code> is not in the repo, so which image it finally ran cannot be checked from here. The 2021 code is kept unchanged; later I added a GitHub Actions workflow and one script that reproduce the stages that do not need AWS.</p>
+  <p>A complete CI/CD pipeline written as code in a declarative <code>jenkinsfile</code>. The Jenkins agent does not need Java or Maven installed: every build step runs in a container. Each image is tagged with Jenkins' <code>$BUILD_TAG</code> (<code>jenkins-&lt;job&gt;-&lt;build number&gt;</code>) and that tag is handed to the server as an environment variable. The server's own <code>docker-compose.yml</code> is not in the repo, so which image it finally ran cannot be checked from here. The original code is kept unchanged; later I added a GitHub Actions workflow and one script that reproduce the stages that do not need AWS.</p>
 
   <h3>Architecture</h3>
   <p class="cap" id="cap-arch">Jenkins stages and the files that implement them</p>
   <div class="scroll" tabindex="0" role="region" aria-labelledby="cap-arch"><table aria-labelledby="cap-arch">
     <tr><th>Jenkins stage</th><th>File</th><th>What it does</th></tr>
-    <tr><td>Build (1/2)</td><td><code>jenkins/build/mvn.sh</code></td><td>Runs <code>mvn -B -DskipTests clean package</code> inside <code>maven:3-alpine</code> (2021) with <code>~/.m2</code> mounted as a cache volume.</td></tr>
+    <tr><td>Build (1/2)</td><td><code>jenkins/build/mvn.sh</code></td><td>Runs <code>mvn -B -DskipTests clean package</code> inside <code>maven:3-alpine</code> (the original image) with <code>~/.m2</code> mounted as a cache volume.</td></tr>
     <tr><td>Build (2/2)</td><td><code>jenkins/build/build.sh</code>, <code>dockerfile-java</code>, <code>docker-compose-build.yml</code></td><td>Copies the jar and builds <code>app:$BUILD_TAG</code> on a JRE-only base image.</td></tr>
     <tr><td>Test</td><td><code>jenkins/test/test.sh</code></td><td><code>mvn test</code> in the same container: 6 JUnit tests of a small calculator class.</td></tr>
     <tr><td>Push</td><td><code>jenkins/push/push.sh</code></td><td>Tags the image and pushes it to the private registry (port 5000) on the EC2 host.</td></tr>
@@ -117,10 +117,10 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
     <tr><td>Maven Surefire</td><td>Maven test runner plugin</td><td>Runs JUnit and writes the XML reports this page reads</td><td>Machine-readable test results</td></tr>
     <tr><td>JUnit 4.13.2</td><td>Unit testing framework</td><td>6 tests: add, subtract, multiply, divide and the stored answer</td><td>Catching regressions on every build</td></tr>
     <tr><td>Docker</td><td>Container engine</td><td>Runs Maven in a container and builds the app image</td><td>Same environment on every machine</td></tr>
-    <tr><td><code>maven:3-alpine</code> / <code>maven:3.9.16-eclipse-temurin-17-alpine</code></td><td>Official Maven images (JDK 8 / JDK 17)</td><td>Build and test environment; the first one (2021) is deprecated and its current JDK 8 Alpine counterpart failed the TLS handshake with Maven Central, so <code>verify.sh</code> uses the second, pinned by digest and run as your user; it still compiles for Java 8</td><td>Builds that do not depend on the agent</td></tr>
+    <tr><td><code>maven:3-alpine</code> / <code>maven:3.9.16-eclipse-temurin-17-alpine</code></td><td>Official Maven images (JDK 8 / JDK 17)</td><td>Build and test environment; the first one, from the original code, is deprecated and its current JDK 8 Alpine counterpart failed the TLS handshake with Maven Central, so <code>verify.sh</code> uses the second, pinned by digest and run as your user; it still compiles for Java 8</td><td>Builds that do not depend on the agent</td></tr>
     <tr><td><code>openjdk:8-jre-alpine</code> / <code>eclipse-temurin:8-jre-alpine</code></td><td>JRE-only base images</td><td>Base of the app image; the first one is gone from Docker Hub, so <code>verify.sh</code> swaps in the second (pinned by digest) with a named build context, without retagging anything</td><td>Small runtime images without build tools</td></tr>
     <tr><td>Docker Compose</td><td>Multi-container definitions in YAML</td><td>Builds the image and starts it on the server</td><td>Describing build and run in one file</td></tr>
-    <tr><td>Docker Hub</td><td>Public image registry</td><td>Source of the Maven and <code>eclipse-temurin:8-jre-alpine</code> images (and of <code>openjdk:8-jre-alpine</code> in 2021)</td><td>Pulling official base images</td></tr>
+    <tr><td>Docker Hub</td><td>Public image registry</td><td>Source of the Maven and <code>eclipse-temurin:8-jre-alpine</code> images (and of <code>openjdk:8-jre-alpine</code> in the original code)</td><td>Pulling official base images</td></tr>
     <tr><td>Docker Registry</td><td>Image storage server</td><td>Private registry on port 5000 of the EC2 host; <code>push.sh</code> pushes to it and <code>publish</code> pulls from <code>localhost:5000</code></td><td>Distributing private images</td></tr>
     <tr><td>AWS EC2</td><td>Amazon virtual machines</td><td>A single instance that ran both the registry and the app</td><td>Cloud servers</td></tr>
     <tr><td>SSH / SCP</td><td>Encrypted remote shell and file copy</td><td>Ships <code>/tmp/.auth</code> and the publish script, then runs it</td><td>Agentless deploys</td></tr>
@@ -130,7 +130,7 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
     <tr><td><code>unzip</code></td><td>ZIP lister and extractor</td><td>In <code>verify.sh</code>, <code>unzip -l</code> lists the jar (a ZIP) inside the image</td><td>Inspecting Java artifacts</td></tr>
     <tr><td><code>tee</code></td><td>Copies input to output and a file</td><td>In <code>ci.yml</code>, saves the <code>verify.sh</code> log as <code>verify-log.txt</code> for this page</td><td>Keeping logs while showing them</td></tr>
     <tr><td><code>cp</code>, <code>chmod</code>, <code>mkdir</code></td><td>Basic Unix utilities</td><td>Copy the jar, <code>chmod -R 777 *</code> in the Build stage, create <code>/app</code> in the Dockerfile</td><td>Preparing files for the build</td></tr>
-    <tr><td>Git &amp; GitHub</td><td>Version control and code hosting</td><td>History since 2021, CI and this page</td><td>Collaboration and audit trail</td></tr>
+    <tr><td>Git &amp; GitHub</td><td>Version control and code hosting</td><td>History since the original code, CI and this page</td><td>Collaboration and audit trail</td></tr>
     <tr><td>GitHub Actions</td><td>CI/CD built into GitHub</td><td><code>ci.yml</code> reruns build, tests and image build on every code push; <code>pages.yml</code> publishes that run's evidence</td><td>CI without running a Jenkins server</td></tr>
     <tr><td><code>actions/checkout</code></td><td>Official GitHub action</td><td>Checks out the repo in both workflows</td><td>Giving the job the code</td></tr>
     <tr><td><code>actions/upload-artifact</code></td><td>Official GitHub action</td><td>In <code>ci.yml</code>, saves the JUnit XML (<code>surefire-reports</code>) and this page's evidence (<code>evidence</code>: <code>report.json</code> and the log)</td><td>Downloading results of a run</td></tr>
@@ -154,12 +154,12 @@ footer{color:var(--muted);font-size:.9rem;padding:32px 16px}
     <tr><td>Minimal runtime image</td><td>The final image only carries the JRE and the jar.</td></tr>
     <tr><td>Docs as code</td><td>README with Mermaid and this page, built from the repo with the report and log of the same CI run behind the badge.</td></tr>
     <tr><td>Supply-chain security (DevSecOps)</td><td>GitHub Actions pinned by commit SHA and Docker images in <code>verify.sh</code> pinned by digest, least-privilege permissions per job, Maven run as a non-root user, real hosts replaced by <code>example.com</code>.</td></tr>
-    <tr><td>Blameless postmortem (short form)</td><td>The README explains what broke when reproducing it and how it was fixed, without rewriting the 2021 code.</td></tr>
+    <tr><td>Blameless postmortem (short form)</td><td>The README explains what broke when reproducing it and how it was fixed, without rewriting the original code.</td></tr>
     <tr><td>Single main branch (trunk-based style)</td><td>All commits go to <code>main</code>; in a team I would add short pull requests gated by CI.</td></tr>
   </table></div>
 
   <h3>What broke when reproducing it</h3>
-  <p><code>openjdk:8-jre-alpine</code> no longer exists on Docker Hub and <code>maven:3-alpine</code> is deprecated and its current JDK 8 Alpine counterpart failed the TLS handshake with Maven Central (now JDK 17, still compiling for Java 8); Maven ran as root in the container and left root-owned files in the mounted folder (now it runs as your user); the stage scripts mount a hard-coded path from my 2021 machine; and the image's <code>java -jar</code> command prints <code>no main manifest attribute</code> because the sample app has no <code>main</code> method. The CI therefore checks the image by running <code>java -version</code> and finding the compiled class inside the jar.</p>
+  <p><code>openjdk:8-jre-alpine</code> no longer exists on Docker Hub and <code>maven:3-alpine</code> is deprecated and its current JDK 8 Alpine counterpart failed the TLS handshake with Maven Central (now JDK 17, still compiling for Java 8); Maven ran as root in the container and left root-owned files in the mounted folder (now it runs as your user); the stage scripts mount a hard-coded path from my original Jenkins machine; and the image's <code>java -jar</code> command prints <code>no main manifest attribute</code> because the sample app has no <code>main</code> method. The CI therefore checks the image by running <code>java -version</code> and finding the compiled class inside the jar.</p>
 
   <h3>How to run it</h3>
   <p>Needs Docker with the <code>docker compose</code> plugin on Linux, macOS or WSL2:</p>
@@ -169,7 +169,7 @@ cd jenkins-docker-ec2-pipeline
   <p>Push and Deploy need the original AWS registry, server and SSH key, so they are not part of the CI. Source, full documentation (in Spanish) and history: <a href="https://github.com/reyalejandro/jenkins-docker-ec2-pipeline">github.com/reyalejandro/jenkins-docker-ec2-pipeline</a>.</p>
 </section>
 </main>
-<footer>Alejandro Rey · Tsoft DevOps bootcamp final project, 2021 · CI and page added later</footer>
+<footer>Alejandro Rey · Tsoft DevOps bootcamp final project · CI and page added later</footer>
 <script>
 (function(){
   var box=document.getElementById('report');

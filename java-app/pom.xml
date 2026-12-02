@@ -1,11 +1,11 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
   xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/maven-v4_0_0.xsd">
   <modelVersion>4.0.0</modelVersion>
-  <groupId>com.bootcamp.tsoft</groupId>
-  <artifactId>bootcamp-2021-5</artifactId>
+  <groupId>com.tsoft.devops</groupId>
+  <artifactId>jenkins-docker-ec2-pipeline</artifactId>
   <packaging>jar</packaging>
   <version>1.0-SNAPSHOT</version>
-  <name>bootcamp-2021-5</name>
+  <name>jenkins-docker-ec2-pipeline</name>
 
 
   <properties>

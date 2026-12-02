@@ -3,9 +3,9 @@
 [![CI](https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/ci.yml)
 [![Pages](https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/pages.yml/badge.svg)](https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/)
 
-> **English summary.** Final project of Tsoft's DevOps bootcamp. A declarative Jenkins pipeline with four stages. **Build** packages a Java app with Maven inside a container (tests skipped) and builds its Docker image; **Test** then runs the JUnit tests in the same container; **Push** sends the image to a private registry on an AWS EC2 host; **Deploy** copies a script to that same host over SSH, which pulls the image from its own registry (`localhost:5000`) and starts it with docker-compose. The original code is kept as it was. I later added a GitHub Actions workflow and one script (`scripts/verify.sh`) that reproduce the parts that do not need AWS: Maven tests and packaging in a container (a maintained Maven image with JDK 17, compiling for Java 8: `maven:3-alpine` is deprecated, and its current JDK 8 Alpine counterpart failed the TLS handshake with Maven Central), and the Docker image built from the original Dockerfile and compose file. The page shows the test report and log of the same CI run behind the badge. Live page with the latest real test report: **https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/**
+> **English summary.** Final project of Tsoft's internal DevOps course. A declarative Jenkins pipeline with four stages. **Build** packages a Java app with Maven inside a container (tests skipped) and builds its Docker image; **Test** then runs the JUnit tests in the same container; **Push** sends the image to a private registry on an AWS EC2 host; **Deploy** copies a script to that same host over SSH, which pulls the image from its own registry (`localhost:5000`) and starts it with docker-compose. The original code is kept as it was. I later added a GitHub Actions workflow and one script (`scripts/verify.sh`) that reproduce the parts that do not need AWS: Maven tests and packaging in a container (a maintained Maven image with JDK 17, compiling for Java 8: `maven:3-alpine` is deprecated, and its current JDK 8 Alpine counterpart failed the TLS handshake with Maven Central), and the Docker image built from the original Dockerfile and compose file. The page shows the test report and log of the same CI run behind the badge. Live page with the latest real test report: **https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/**
 
-Ejercicio final del bootcamp DevOps de Tsoft. El repositorio se llamaba `ejerciciofinal`.
+Ejercicio final del curso interno de DevOps de Tsoft. El repositorio se llamaba `ejerciciofinal`.
 
 ## Qué resuelve
 
@@ -150,7 +150,7 @@ Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`c
 | Postmortem sin culpables (formato breve) | La sección «Qué salió mal» describe qué falló, por qué y cómo se resolvió, sin reescribir el código original. |
 | Trabajo sobre una sola rama (estilo trunk-based) | Todos los commits van a `main`. En un equipo agregaría pull requests cortos con el CI como check obligatorio. |
 
-No apliqué Scrum ni Kanban: fue un trabajo individual de bootcamp.
+No apliqué Scrum ni Kanban: fue un trabajo individual del curso.
 
 ## Qué salió mal y cómo lo resolví
 
@@ -167,7 +167,7 @@ Problemas que aparecieron al reproducir y documentar el ejercicio (del 1 al 5, e
 
 ## Qué mejoraría
 
-Es un ejercicio de bootcamp y lo dejo como estaba. Con lo que sé hoy:
+Es un ejercicio del curso y lo dejo como estaba. Con lo que sé hoy:
 
 1. **Credenciales:** la clave SSH vivía en un archivo del agente. Hoy va en el almacén de credenciales de Jenkins y se usa con `sshagent`.
 2. **Permisos:** sacaría el `chmod -R 777` del stage Build.

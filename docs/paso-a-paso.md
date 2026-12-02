@@ -2,7 +2,7 @@
 
 Guía para quien quiera reconstruir el proyecto sin contexto. Tiene dos partes:
 
-- **Parte A, lo original (bootcamp DevOps de Tsoft):** la app Java, los scripts de `jenkins/` y el `jenkinsfile`. Ese código quedó como estaba.
+- **Parte A, lo original (curso interno de DevOps de Tsoft):** la app Java, los scripts de `jenkins/` y el `jenkinsfile`. Ese código quedó como estaba, salvo el nombre del proyecto Maven en `java-app/pom.xml`.
 - **Parte B, lo agregado más tarde:** `scripts/verify.sh`, los dos workflows de GitHub Actions, la página en `site/` y la documentación. Reproducen sin AWS lo que se puede reproducir.
 
 Cada paso sale de los archivos y de `git log`. Donde el repo no guarda algo (la configuración del agente de Jenkins, la instancia EC2, el `docker-compose.yml` del servidor), lo digo en vez de suponerlo.

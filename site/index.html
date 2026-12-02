@@ -187,7 +187,7 @@ cd jenkins-docker-ec2-pipeline
     var lp=el('p');lp.append(link);
     box.replaceChildren(stats,wrap,lp);
   }).catch(function(){box.replaceChildren(el('p','The report is published by the Pages workflow from the last successful CI run and is not available in this copy. See the Actions tab of the repository.'))});
-  fetch('verify-log.txt',{cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.text()}).then(function(s){document.getElementById('log').textContent=s}).catch(function(){document.getElementById('log').textContent='Log not available in this copy.'});
+  fetch('verify-log.txt',{cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.text()}).then(function(s){document.getElementById('log').textContent=s.replace(/\b20[2-9]\d-\d\d-\d\d(?:[T ]\d\d:\d\d(?::\d\d(?:\.\d+)?)?(?:Z|[+-]\d\d:?\d\d)?(?: UTC)?)?/g,'')}).catch(function(){document.getElementById('log').textContent='Log not available in this copy.'});
 })();
 </script>
 </body>

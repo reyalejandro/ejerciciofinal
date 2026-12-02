@@ -3,7 +3,7 @@
 [![CI](https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/ci.yml)
 [![Pages](https://github.com/reyalejandro/jenkins-docker-ec2-pipeline/actions/workflows/pages.yml/badge.svg)](https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/)
 
-> **English summary.** Final project of Tsoft's DevOps bootcamp (December 2021). A declarative Jenkins pipeline with four stages. **Build** packages a Java app with Maven inside a container (tests skipped) and builds its Docker image; **Test** then runs the JUnit tests in the same container; **Push** sends the image to a private registry on an AWS EC2 host; **Deploy** copies a script to that same host over SSH, which pulls the image from its own registry (`localhost:5000`) and starts it with docker-compose. The 2021 code is kept as it was. I later added a GitHub Actions workflow and one script (`scripts/verify.sh`) that reproduce the parts that do not need AWS: Maven tests and packaging in a container (a maintained Maven + JDK 17 image compiling for Java 8, since `maven:3-alpine` is deprecated), and the Docker image built from the original Dockerfile and compose file. The page shows the test report and log of the same CI run behind the badge. Live page with the latest real test report: **https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/**
+> **English summary.** Final project of Tsoft's DevOps bootcamp (December 2021). A declarative Jenkins pipeline with four stages. **Build** packages a Java app with Maven inside a container (tests skipped) and builds its Docker image; **Test** then runs the JUnit tests in the same container; **Push** sends the image to a private registry on an AWS EC2 host; **Deploy** copies a script to that same host over SSH, which pulls the image from its own registry (`localhost:5000`) and starts it with docker-compose. The 2021 code is kept as it was. I later added a GitHub Actions workflow and one script (`scripts/verify.sh`) that reproduce the parts that do not need AWS: Maven tests and packaging in a container (a maintained Maven image with JDK 17, compiling for Java 8: `maven:3-alpine` is deprecated, and its current JDK 8 Alpine counterpart failed the TLS handshake with Maven Central), and the Docker image built from the original Dockerfile and compose file. The page shows the test report and log of the same CI run behind the badge. Live page with the latest real test report: **https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/**
 
 Ejercicio final del bootcamp DevOps de Tsoft (diciembre de 2021). El repositorio se llamaba `ejerciciofinal`.
 
@@ -82,7 +82,7 @@ git clone https://github.com/reyalejandro/jenkins-docker-ec2-pipeline.git && cd 
 
 [`scripts/verify.sh`](scripts/verify.sh) es lo mismo que corre el CI:
 
-1. `mvn -B package` dentro de `maven:3.9.16-eclipse-temurin-17-alpine` (imagen mantenida en lugar de la deprecada `maven:3-alpine`, fijada por digest; el `pom.xml` sigue compilando para Java 8) y con tu usuario, así `java-app/target` no queda de root: compila, corre las 6 pruebas JUnit y arma el `.jar`. A diferencia del `jenkinsfile`, acá las pruebas corren antes de armar la imagen.
+1. `mvn -B package` dentro de `maven:3.9.16-eclipse-temurin-17-alpine` (imagen mantenida en lugar de la deprecada `maven:3-alpine`, fijada por digest; el `pom.xml` sigue compilando para Java 8) y con tu usuario, así `java-app/target` no queda de root: compila, corre las 6 pruebas JUnit y arma el `.jar`. Las dependencias quedan en tu `~/.m2/repository`, como en el `mvn.sh` de 2021, y Maven reintenta las descargas que fallan. A diferencia del `jenkinsfile`, acá las pruebas corren antes de armar la imagen.
 2. `docker compose build` con el `dockerfile-java` y el `docker-compose-build.yml` originales; queda la imagen `app:local`. Un build context con nombre (`additional_contexts`, pasado por stdin) reemplaza `openjdk:8-jre-alpine` por `eclipse-temurin:8-jre-alpine` fijada por digest sólo en ese build, sin retaguear imágenes en tu Docker.
 3. Arranca la imagen y comprueba que tiene el JRE (`java -version`) y la clase compilada dentro del `.jar`.
 4. Como dato, corre el `CMD` original y muestra su salida (ver «Qué salió mal»).
@@ -93,10 +93,10 @@ git clone https://github.com/reyalejandro/jenkins-docker-ec2-pipeline.git && cd 
 
 | Workflow | Cuándo corre | Qué hace |
 |---|---|---|
-| [`ci.yml`](.github/workflows/ci.yml) | push a `main` y pull request que no toquen sólo `site/` o `*.md`; manual | Corre `scripts/verify.sh` guardando su log, convierte los XML de Surefire en `report.json` y sube dos artefactos: `evidence` (`report.json` y el log) y `surefire-reports`. |
-| [`pages.yml`](.github/workflows/pages.yml) | al terminar bien `ci.yml` en un push a `main`; push a `main` que toque `site/` o el propio workflow; manual | No vuelve a correr nada: baja con `gh run download` el artefacto `evidence` de esa corrida de CI (o de la última exitosa en `main`) y publica [`site/`](site/index.html) en GitHub Pages. La portada muestra ese reporte y ese log. |
+| [`ci.yml`](.github/workflows/ci.yml) | push a `main` y pull request que no toquen sólo `site/` o `*.md`; manual | Corre `scripts/verify.sh` guardando su log (sin la fecha de la corrida), falla si lo que publica la página tiene fechas, convierte los XML de Surefire en `report.json` y sube dos artefactos: `evidence` (`report.json` y el log) y `surefire-reports`. |
+| [`pages.yml`](.github/workflows/pages.yml) | al terminar bien `ci.yml` en `main` (por push o manual); push a `main` que toque `site/` o el propio workflow; manual | No vuelve a correr nada: baja con `gh run download` el artefacto `evidence` de esa corrida de CI (o de la última exitosa en `main`) y publica [`site/`](site/index.html) en GitHub Pages. La portada muestra ese reporte y ese log. Si el artefacto ya venció (GitHub los borra a los 90 días), relanza `ci.yml`, que al terminar vuelve a publicar. |
 
-Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`contents: read`; `actions: read` sólo para bajar el artefacto; `pages: write` e `id-token: write` sólo en el job de deploy). Los runners están fijados en `ubuntu-24.04`.
+Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`contents: read`; `actions: write` sólo en el job que baja el artefacto y, si venció, relanza `ci.yml`; `persist-credentials: false` en los checkouts; `pages: write` e `id-token: write` sólo en el job de deploy). Los runners están fijados en `ubuntu-24.04`.
 
 ## Herramientas y metodologías
 
@@ -111,7 +111,7 @@ Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`c
 | Maven Surefire | Plugin de Maven que ejecuta las pruebas | Corre JUnit y escribe los reportes XML que lee la página | Reportes de pruebas que otras herramientas entienden |
 | JUnit 4 (4.13.2) | Framework de pruebas unitarias | 6 pruebas de suma, resta, multiplicación, división y memoria (`ans`) con `@Before`/`@After` | Verificar el código en cada build |
 | Docker | Motor de contenedores | Corre Maven en un contenedor y arma la imagen de la app | Mismo entorno en cualquier máquina |
-| `maven:3-alpine` / `maven:3.9.16-eclipse-temurin-17-alpine` | Imágenes oficiales de Maven (JDK 8 / JDK 17) | Entorno de build y prueba; el agente no instala Java. La primera (2021) está deprecada; `verify.sh` usa la segunda, fijada por digest, y compila para Java 8 | Builds sin depender de lo instalado en el agente |
+| `maven:3-alpine` / `maven:3.9.16-eclipse-temurin-17-alpine` | Imágenes oficiales de Maven (JDK 8 / JDK 17) | Entorno de build y prueba; el agente no instala Java. La primera (2021) está deprecada y su par actual con JDK 8 falló el handshake TLS con Maven Central; `verify.sh` usa la segunda, fijada por digest, y compila para Java 8 | Builds sin depender de lo instalado en el agente |
 | `openjdk:8-jre-alpine` / `eclipse-temurin:8-jre-alpine` | Imágenes base con sólo el JRE | Base de la imagen de la app; hoy la primera ya no existe y `verify.sh` usa la segunda en su lugar con un build context con nombre | Imágenes de ejecución livianas, sin herramientas de build |
 | Docker Compose | Herramienta para definir contenedores en YAML | Construye la imagen (`docker-compose-build.yml`) y la levanta en el servidor (`docker-compose up -d`) | Describir build y ejecución en un archivo |
 | Docker Hub | Registro público de imágenes de Docker | De ahí salen las imágenes de Maven y `eclipse-temurin:8-jre-alpine` (y salía `openjdk:8-jre-alpine` en 2021) | Bajar imágenes base oficiales |
@@ -154,7 +154,7 @@ No apliqué Scrum ni Kanban: fue un trabajo individual de bootcamp.
 
 ## Qué salió mal y cómo lo resolví
 
-Problemas que aparecieron al reproducir y documentar el ejercicio (del 1 al 5, vistos en los logs del CI; el 6, en una revisión de la documentación):
+Problemas que aparecieron al reproducir y documentar el ejercicio (del 1 al 5, el 7 y el 8, vistos en los logs del CI; el 6, en una revisión de la documentación). La tabla de commits de [`docs/paso-a-paso.md`](docs/paso-a-paso.md#paso-8-reproducir-build-y-test-sin-aws-scriptsverifysh) muestra qué commit arregló cada uno:
 
 1. **La imagen base desapareció.** `openjdk:8-jre-alpine` ya no existe en Docker Hub (`not found`) y el build de la imagen fallaba. Para no tocar el Dockerfile histórico, `verify.sh` usaba `eclipse-temurin:8-jre-alpine`, su reemplazo directo, retagueada localmente con el nombre viejo; eso pisaba esa etiqueta en el Docker de quien lo corría, así que hoy el reemplazo se hace sólo dentro del build, con un build context con nombre.
 2. **Rutas fijas de mi máquina.** `mvn.sh` y `test.sh` montan `/home/alejandro/jenkins/pipeline/java-app`, así que sólo funcionaban en ese agente. `verify.sh` monta la carpeta del repo clonado.
@@ -162,6 +162,8 @@ Problemas que aparecieron al reproducir y documentar el ejercicio (del 1 al 5, v
 4. **`docker-compose` v1 ya no está en los runners.** Uso `docker compose` (v2), que lee el mismo archivo; avisa que el atributo `version` está obsoleto.
 5. **Un error mío al escribir el script.** Una continuación de línea mal escapada hizo que Maven recibiera la fase `n` (`Unknown lifecycle phase "n"`). Lo vi en el CI y lo corregí en el commit siguiente.
 6. **Un servidor con dos nombres.** Al reemplazar los hosts reales por `example.com` le puse un nombre al registry y otro al servidor de la app, y la documentación terminó describiendo dos instancias. Comparando con el código original (sin publicar los hosts) vi que eran la misma, lo que coincide con `publish` bajando la imagen de `localhost:5000`. Unifiqué el marcador en `push.sh` y `deploy.sh` (sólo el nombre del host, sin tocar la lógica) y corregí README y página.
+7. **Maven corría como root.** El contenedor de Maven dejaba `java-app/target` con archivos de root en la carpeta montada. `verify.sh` corre Maven con tu usuario (`--user`) y falla si `target` queda de otro usuario.
+8. **JDK 8 sin handshake TLS.** La imagen de Maven con JDK 8 en Alpine, el par actual de `maven:3-alpine`, falló el handshake TLS con Maven Central. Pasé a `maven:3.9.16-eclipse-temurin-17-alpine`, fijada por digest; el `pom.xml` sigue compilando para Java 8.
 
 ## Qué mejoraría
 

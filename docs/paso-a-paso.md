@@ -118,9 +118,9 @@ La primera versión (`8381429`) hacía cuatro cosas: `mvn -B package` en `maven:
 |---|---|---|
 | `ba53954` | Reemplazar la base `openjdk:8-jre-alpine` (retagueando `eclipse-temurin:8-jre-alpine`) y silenciar el log de descargas de Maven | La base ya no existe en Docker Hub (punto 1) |
 | `ac6e47a` | Arreglar la continuación de línea del comando de Maven | `Unknown lifecycle phase "n"` (punto 5) |
-| `2b6feeb` | Fallar si `java-app/target` queda de otro usuario | Maven corría como root y dejaba archivos de root en la carpeta montada |
+| `2b6feeb` | Fallar si `java-app/target` queda de otro usuario | Maven corría como root y dejaba archivos de root en la carpeta montada (punto 7) |
 | `74ef3ab` | Maven con `--user` y como imagen mantenida fijada por digest; la base JRE por un build context con nombre (`additional_contexts`) en vez de retaguear | El retag pisaba esa etiqueta en el Docker de quien corría el script (punto 1) |
-| `fde0333` | Maven con JDK 17 compilando para Java 8 | La imagen de Maven con JDK 8 en Alpine falló el handshake TLS con Maven Central |
+| `fde0333` | Maven con JDK 17 compilando para Java 8 | La imagen de Maven con JDK 8 en Alpine falló el handshake TLS con Maven Central (punto 8) |
 
 Cómo se corre, desde la raíz del repo:
 
@@ -152,6 +152,7 @@ Archivo: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 
 - Primera versión (`8381429`): en cada push a `main`, pull request o a mano, baja el repo, corre `./scripts/verify.sh` y sube los XML de Surefire como artefacto `surefire-reports`. Las acciones fijadas por SHA y `permissions: contents: read` desde el principio.
 - Después (`74ef3ab`): guarda el log con `tee` en `site/verify-log.txt`, un paso en Python convierte los XML de Surefire en `site/report.json` y los sube como artefacto `evidence`; se agregaron `paths-ignore` (`site/**` y `**.md` no disparan el CI), `concurrency` y el runner fijo `ubuntu-24.04`.
+- Más tarde: el log pasa por `sed` antes del `tee` para borrar la línea `Finished at` de Maven y el `time="..."` de `docker compose`, `report.json` ya no lleva hora de generación, un paso falla si alguno de los dos tiene una fecha, y el checkout usa `persist-credentials: false` para que el token no quede en `.git/config` mientras corre Maven.
 - Cómo se prueba: hacer push y mirar la pestaña Actions o el badge del README; desde la terminal, `gh run list -w ci.yml` y `gh run watch <id> --exit-status`.
 
 ### Paso 10. La página: `site/index.html` y `.github/workflows/pages.yml`
@@ -159,8 +160,8 @@ Archivo: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 Archivos: [`site/index.html`](../site/index.html) y [`.github/workflows/pages.yml`](../.github/workflows/pages.yml), agregados en `dfbbe02` y ajustados después.
 
 - La primera versión de `pages.yml` corría `verify.sh` por su cuenta y armaba ella misma el `report.json`. En `74ef3ab` ese trabajo pasó al CI, para que la página muestre la misma corrida que el badge.
-- Hoy `pages.yml` no vuelve a correr nada: cuando termina bien un CI de un push a `main`, baja con `gh run download` el artefacto `evidence` de esa corrida (o de la última exitosa, si se disparó a mano o por un cambio en `site/`), lo pone en `site/` y lo publica con `upload-pages-artifact` y `deploy-pages`.
-- Permisos: `actions: read` sólo para bajar el artefacto; `pages: write` e `id-token: write` sólo en el job de deploy.
+- Hoy `pages.yml` no vuelve a correr nada: cuando termina bien un CI en `main` (por push o manual), baja con `gh run download` el artefacto `evidence` de esa corrida (o de la última exitosa, si se disparó a mano o por un cambio en `site/`), lo pone en `site/` y lo publica con `upload-pages-artifact` y `deploy-pages`. Si ese artefacto ya venció (GitHub los borra a los 90 días), relanza `ci.yml` con `gh workflow run` y no publica; al terminar, ese CI vuelve a disparar la publicación.
+- Permisos: `actions: write` sólo en el job que baja el artefacto (y lo necesita para relanzar `ci.yml`); `pages: write` e `id-token: write` sólo en el job de deploy.
 - Configuración del repo: en Settings → Pages, «Source» tiene que ser «GitHub Actions» para que `deploy-pages` pueda publicar.
 - `index.html` es HTML, CSS y JavaScript sin dependencias: un diagrama SVG de los 4 stages, el reporte leído de `report.json` y el log de `verify-log.txt`, insertados con `textContent`. La página no muestra fechas ni horas de la corrida.
 - Cómo se prueba: abrir https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/ (o `curl -sI` y esperar `200`) y ver las 6 pruebas en verde.

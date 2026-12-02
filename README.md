@@ -94,9 +94,9 @@ git clone https://github.com/reyalejandro/jenkins-docker-ec2-pipeline.git && cd 
 | Workflow | Cuándo corre | Qué hace |
 |---|---|---|
 | [`ci.yml`](.github/workflows/ci.yml) | push a `main` y pull request que no toquen sólo `site/` o `*.md`; manual | Corre `scripts/verify.sh` guardando su log (sin la fecha de la corrida), falla si lo que publica la página tiene fechas, convierte los XML de Surefire en `report.json` y sube dos artefactos: `evidence` (`report.json` y el log) y `surefire-reports`. |
-| [`pages.yml`](.github/workflows/pages.yml) | al terminar bien `ci.yml` en `main` (por push o manual); push a `main` que toque `site/` o el propio workflow; manual | No vuelve a correr nada: baja con `gh run download` el artefacto `evidence` de esa corrida de CI (o de la última exitosa en `main`) y publica [`site/`](site/index.html) en GitHub Pages. La portada muestra ese reporte y ese log. Si el artefacto ya venció (GitHub los borra a los 90 días), relanza `ci.yml`, que al terminar vuelve a publicar. |
+| [`pages.yml`](.github/workflows/pages.yml) | al terminar bien `ci.yml` en `main` (por push o manual); push a `main` que toque `site/` o el propio workflow; manual | No vuelve a correr nada: baja con `gh run download` el artefacto `evidence` de esa corrida de CI (o de la última exitosa en `main`) y publica [`site/`](site/index.html) en GitHub Pages. La portada muestra ese reporte y ese log. Si el artefacto ya venció (GitHub los borra a los 90 días) y la publicación vino de un cambio en `site/` o de una corrida manual, reusa el `report.json` y el log ya publicados. |
 
-Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`contents: read`; `actions: write` sólo en el job que baja el artefacto y, si venció, relanza `ci.yml`; `persist-credentials: false` en los checkouts; `pages: write` e `id-token: write` sólo en el job de deploy). Los runners están fijados en `ubuntu-24.04`.
+Las acciones están fijadas por SHA y los workflows tienen permisos mínimos (`contents: read`; `actions: read` sólo en el job que baja el artefacto; `persist-credentials: false` en los checkouts; `pages: write` e `id-token: write` sólo en el job de deploy). Los runners están fijados en `ubuntu-24.04`.
 
 ## Herramientas y metodologías
 
@@ -154,7 +154,7 @@ No apliqué Scrum ni Kanban: fue un trabajo individual de bootcamp.
 
 ## Qué salió mal y cómo lo resolví
 
-Problemas que aparecieron al reproducir y documentar el ejercicio (del 1 al 5, el 7 y el 8, vistos en los logs del CI; el 6, en una revisión de la documentación). La tabla de commits de [`docs/paso-a-paso.md`](docs/paso-a-paso.md#paso-8-reproducir-build-y-test-sin-aws-scriptsverifysh) muestra qué commit arregló cada uno:
+Problemas que aparecieron al reproducir y documentar el ejercicio (del 1 al 5, el 7 y el 8, vistos en los logs del CI; el 6, en una revisión de la documentación). La tabla de commits de [`docs/paso-a-paso.md`](docs/paso-a-paso.md#paso-8-reproducir-build-y-test-sin-aws-scriptsverifysh) muestra qué commit arregló los puntos 1, 5, 7 y 8:
 
 1. **La imagen base desapareció.** `openjdk:8-jre-alpine` ya no existe en Docker Hub (`not found`) y el build de la imagen fallaba. Para no tocar el Dockerfile histórico, `verify.sh` usaba `eclipse-temurin:8-jre-alpine`, su reemplazo directo, retagueada localmente con el nombre viejo; eso pisaba esa etiqueta en el Docker de quien lo corría, así que hoy el reemplazo se hace sólo dentro del build, con un build context con nombre.
 2. **Rutas fijas de mi máquina.** `mvn.sh` y `test.sh` montan `/home/alejandro/jenkins/pipeline/java-app`, así que sólo funcionaban en ese agente. `verify.sh` monta la carpeta del repo clonado.

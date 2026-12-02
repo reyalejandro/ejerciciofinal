@@ -177,12 +177,13 @@ cd jenkins-docker-ec2-pipeline
   function stat(value,label,cls){var d=el('div',null,'stat');d.append(el('b',value,cls),el('span',label));return d}
   function row(cells,tag){var tr=el('tr');cells.forEach(function(c){tr.append(c instanceof Node?c:el(tag,c))});return tr}
   fetch('report.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw r.status;return r.json()}).then(function(d){
-    var t=d.tests,p=t.filter(function(x){return x.passed}).length,time=t.reduce(function(a,x){return a+x.time},0);
-    var stats=el('div',null,'stats');
-    stats.append(stat(p+' / '+t.length,'JUnit tests passed',p===t.length?'pass':'fail'),stat(time.toFixed(3)+' s','test time'),
+    var t=d.tests,time=t.reduce(function(a,x){return a+x.time},0),cls={passed:'pass',failed:'fail'};
+    function n(s){return t.filter(function(x){return x.status===s}).length}
+    var p=n('passed'),stats=el('div',null,'stats');
+    stats.append(stat(p+' / '+t.length,'JUnit tests passed'+(n('skipped')?' ('+n('skipped')+' skipped)':''),p===t.length?'pass':'fail'),stat(time.toFixed(3)+' s','test time'),
       stat(String(d.commit),'commit'));
     var cap=el('p','JUnit test cases of this CI run','cap');cap.id='cap-junit';var table=el('table');table.setAttribute('aria-labelledby','cap-junit');table.append(row(['Class','Test','Result','Time'],'th'));
-    t.forEach(function(x){table.append(row([el('td',x.class),el('td',x.name),el('td',x.passed?'passed':'failed',x.passed?'pass':'fail'),el('td',x.time.toFixed(3)+' s')]))});
+    t.forEach(function(x){table.append(row([el('td',x.class),el('td',x.name),el('td',x.status,cls[x.status]),el('td',x.time.toFixed(3)+' s')]))});
     var wrap=el('div',null,'scroll');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-labelledby','cap-junit');wrap.append(table);
     var link=el('a','Open this GitHub Actions run');if(/^https:\/\/github\.com\//.test(d.run))link.href=d.run;
     var lp=el('p');lp.append(link);

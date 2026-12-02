@@ -42,7 +42,6 @@ Salida esperada:
 
 ```text
 [INFO] Tests run: 6, Failures: 0, Errors: 0, Skipped: 0
-[INFO] Building jar: /app/target/bootcamp-2021-5-1.0-SNAPSHOT.jar
 [INFO] BUILD SUCCESS
 ```
 
@@ -53,7 +52,7 @@ Archivo: [`jenkins/build/mvn.sh`](../jenkins/build/mvn.sh).
 - Qué hace: `docker run --rm -v /root/.m2:/root/.m2 -v $PROJ/java-app:/app -w /app maven:3-alpine "$@"`. Recibe el comando de Maven como argumentos (`"$@"`), así el mismo script sirve para cualquier fase.
 - Por qué: el agente no instala Java ni Maven, y el volumen `/root/.m2` guarda las dependencias entre builds para no bajarlas cada vez.
 - Uso en el pipeline: `./jenkins/build/mvn.sh mvn -B -DskipTests clean package`. Imprime `* Building jar!*` y deja el `.jar` en `java-app/target/`.
-- Lo que muestra el historial: la primera versión montaba `$PWD/java-app`; en `baa9571` y `5ee6184` pasó a una ruta absoluta del host, `/home/alejandro/jenkins/pipeline`, guardada en `PROJ`. El historial no dice por qué. Una causa habitual es que el Docker que recibe el `-v` resuelve la ruta en el host y no dentro del agente; el repo no guarda la configuración del agente para confirmarlo. Consecuencia: el script sólo funciona en esa máquina (ver [«Qué salió mal»](../README.md#qué-salió-mal-y-cómo-lo-resolví) del README, punto 2).
+- Lo que muestra el historial: la primera versión montaba `$PWD/java-app`; en `baa9571` y `5ee6184` pasó a una ruta absoluta del host, `/home/alejandro/jenkins/pipeline`, guardada en `PROJ`. El historial no dice por qué. Una causa habitual es que el Docker que recibe el `-v` resuelve la ruta en el host y no dentro del agente; el repo no guarda la configuración del agente para confirmarlo. Consecuencia: el script sólo funciona en esa máquina (ver «Rutas fijas de mi máquina» en [«Qué salió mal»](../README.md#qué-salió-mal-y-cómo-lo-resolví), en el README).
 
 ### Paso 3. La imagen de la app: `dockerfile-java`, `docker-compose-build.yml` y `build.sh`
 
@@ -116,11 +115,11 @@ La primera versión (`8381429`) hacía cuatro cosas: `mvn -B package` en `maven:
 
 | Commit | Cambio | Error que lo motivó |
 |---|---|---|
-| `ba53954` | Reemplazar la base `openjdk:8-jre-alpine` (retagueando `eclipse-temurin:8-jre-alpine`) y silenciar el log de descargas de Maven | La base ya no existe en Docker Hub (punto 1) |
-| `ac6e47a` | Arreglar la continuación de línea del comando de Maven | `Unknown lifecycle phase "n"` (punto 5) |
-| `2b6feeb` | Fallar si `java-app/target` queda de otro usuario | Maven corría como root y dejaba archivos de root en la carpeta montada (punto 7) |
-| `74ef3ab` | Maven con `--user` y como imagen mantenida fijada por digest; la base JRE por un build context con nombre (`additional_contexts`) en vez de retaguear | El retag pisaba esa etiqueta en el Docker de quien corría el script (punto 1) |
-| `fde0333` | Maven con JDK 17 compilando para Java 8 | La imagen de Maven con JDK 8 en Alpine falló el handshake TLS con Maven Central (punto 8) |
+| `ba53954` | Reemplazar la base `openjdk:8-jre-alpine` (retagueando `eclipse-temurin:8-jre-alpine`) y silenciar el log de descargas de Maven | La base ya no existe en Docker Hub («La imagen base desapareció») |
+| `ac6e47a` | Arreglar la continuación de línea del comando de Maven | `Unknown lifecycle phase "n"` («Un error mío al escribir el script») |
+| `2b6feeb` | Fallar si `java-app/target` queda de otro usuario | Maven corría como root y dejaba archivos de root en la carpeta montada («Maven corría como root») |
+| `74ef3ab` | Maven con `--user` y como imagen mantenida fijada por digest; la base JRE por un build context con nombre (`additional_contexts`) en vez de retaguear | El retag pisaba esa etiqueta en el Docker de quien corría el script («La imagen base desapareció») |
+| `fde0333` | Maven con JDK 17 compilando para Java 8 | La imagen de Maven con JDK 8 en Alpine falló el handshake TLS con Maven Central («JDK 8 sin handshake TLS») |
 
 Cómo se corre, desde la raíz del repo:
 
@@ -144,7 +143,7 @@ no main manifest attribute, in /app/app.jar
 OK: tests en verde, imagen app:local construida y verificada
 ```
 
-`docker compose` también avisa que el atributo `version` del compose está obsoleto; es un aviso, no un error (punto 4). La línea `no main manifest attribute` es esperada (punto 3). A diferencia del `jenkinsfile`, acá las pruebas corren antes de armar la imagen.
+`docker compose` también avisa que el atributo `version` del compose está obsoleto; es un aviso, no un error («`docker-compose` v1 ya no está en los runners»). La línea `no main manifest attribute` es esperada («El contenedor no ejecuta nada»). A diferencia del `jenkinsfile`, acá las pruebas corren antes de armar la imagen.
 
 ### Paso 9. El CI: `.github/workflows/ci.yml`
 
@@ -160,19 +159,19 @@ Archivo: [`.github/workflows/ci.yml`](../.github/workflows/ci.yml).
 Archivos: [`site/index.html`](../site/index.html) y [`.github/workflows/pages.yml`](../.github/workflows/pages.yml), agregados en `dfbbe02` y ajustados después.
 
 - La primera versión de `pages.yml` corría `verify.sh` por su cuenta y armaba ella misma el `report.json`. En `74ef3ab` ese trabajo pasó al CI, para que la página muestre la misma corrida que el badge.
-- Hoy `pages.yml` no vuelve a correr nada: cuando termina bien un CI en `main` (por push o manual), baja con `gh run download` el artefacto `evidence` de esa corrida (o de la última exitosa, si se disparó a mano o por un cambio en `site/`), lo pone en `site/` y lo publica con `upload-pages-artifact` y `deploy-pages`. Si ese artefacto ya venció (GitHub los borra a los 90 días), relanza `ci.yml` con `gh workflow run` y no publica; al terminar, ese CI vuelve a disparar la publicación.
-- Permisos: `actions: write` sólo en el job que baja el artefacto (y lo necesita para relanzar `ci.yml`); `pages: write` e `id-token: write` sólo en el job de deploy.
+- Hoy `pages.yml` no vuelve a correr nada: cuando termina bien un CI en `main` (por push o manual), baja con `gh run download` el artefacto `evidence` de esa corrida (o de la última exitosa, si se disparó a mano o por un cambio en `site/`), lo pone en `site/` y lo publica con `upload-pages-artifact` y `deploy-pages`. Si ese artefacto ya venció (GitHub los borra a los 90 días) y la publicación vino de un cambio en `site/` o de una corrida manual, reusa con `curl` el `report.json` y el log ya publicados.
+- Permisos: `actions: read` sólo en el job que baja el artefacto; `pages: write` e `id-token: write` sólo en el job de deploy.
 - Configuración del repo: en Settings → Pages, «Source» tiene que ser «GitHub Actions» para que `deploy-pages` pueda publicar.
 - `index.html` es HTML, CSS y JavaScript sin dependencias: un diagrama SVG de los 4 stages, el reporte leído de `report.json` y el log de `verify-log.txt`, insertados con `textContent`. La página no muestra fechas ni horas de la corrida.
 - Cómo se prueba: abrir https://reyalejandro.github.io/jenkins-docker-ec2-pipeline/ (o `curl -sI` y esperar `200`) y ver las 6 pruebas en verde.
 
 ### Paso 11. La documentación
 
-[`README.md`](../README.md) con diagrama Mermaid, tablas de herramientas y metodologías, «Qué salió mal» y «Qué mejoraría», y esta guía. En `fea2c6a` se corrigió la descripción de los hosts (punto 6).
+[`README.md`](../README.md) con diagrama Mermaid, tablas de herramientas y metodologías, «Qué salió mal» y «Qué mejoraría», y esta guía. En `fea2c6a` se corrigió la descripción de los hosts («Un servidor con dos nombres»).
 
 ## Errores que aparecieron en el camino
 
-Están en un solo lugar: [«Qué salió mal y cómo lo resolví»](../README.md#qué-salió-mal-y-cómo-lo-resolví), en el README. Los «punto N» de esta guía remiten a esa lista.
+Están en un solo lugar: [«Qué salió mal y cómo lo resolví»](../README.md#qué-salió-mal-y-cómo-lo-resolví), en el README. Esta guía los cita por su título.
 
 ## Qué se puede probar y qué no
 

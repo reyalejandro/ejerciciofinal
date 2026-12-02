@@ -35,12 +35,17 @@ jobs:
           python3 - <<'PY'
           import glob, json, os
           import xml.etree.ElementTree as ET
+          def status(tc):
+              if tc.find("failure") is not None or tc.find("error") is not None:
+                  return "failed"
+              return "skipped" if tc.find("skipped") is not None else "passed"
+          for xml, want in [("<testcase><skipped/></testcase>", "skipped"), ("<testcase><error/></testcase>", "failed"), ("<testcase/>", "passed")]:
+              assert status(ET.fromstring(xml)) == want, xml
           cases = []
           for f in glob.glob("java-app/target/surefire-reports/TEST-*.xml"):
               for tc in ET.parse(f).getroot().iter("testcase"):
-                  failed = tc.find("failure") is not None or tc.find("error") is not None
                   cases.append({"name": tc.get("name"), "class": tc.get("classname"),
-                                "time": float(tc.get("time") or 0), "passed": not failed})
+                                "time": float(tc.get("time") or 0), "status": status(tc)})
           json.dump({"commit": os.environ["GITHUB_SHA"][:7], "run": os.environ["RUN_URL"],
                      "tests": cases}, open("site/report.json", "w"), indent=2)
           assert cases, "no se encontraron reportes de JUnit"

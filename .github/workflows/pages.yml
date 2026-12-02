@@ -31,15 +31,12 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      actions: write # bajar el artefacto y, si venció, volver a correr ci.yml
-    outputs:
-      ok: ${{ steps.ev.outputs.ok }}
+      actions: read # bajar el artefacto de la corrida de CI
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Bajar la evidencia de la corrida de CI
-        id: ev
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_ID: ${{ github.event.workflow_run.id }}
@@ -48,24 +45,21 @@ jobs:
             RUN_ID=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml -b main -s success -L 20 --json databaseId,event -q '[.[] | select(.event == "push" or .event == "workflow_dispatch")][0].databaseId')
           fi
           echo "Evidencia de https://github.com/$GITHUB_REPOSITORY/actions/runs/$RUN_ID"
-          if gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n evidence -D site; then
-            test -s site/report.json && test -s site/verify-log.txt
-            echo ok=true >> "$GITHUB_OUTPUT"
-          elif [ "$GITHUB_EVENT_NAME" != workflow_run ]; then
-            # Los artefactos vencen a los 90 días: una CI nueva en main deja evidencia y vuelve a disparar este workflow.
-            echo "::warning::No hay evidencia vigente; se vuelve a correr ci.yml en main, que al terminar publica."
-            gh workflow run ci.yml -R "$GITHUB_REPOSITORY" --ref main
-          else
-            exit 1
+          if ! gh run download "$RUN_ID" -R "$GITHUB_REPOSITORY" -n evidence -D site; then
+            # Los artefactos vencen a los 90 días; si es un cambio de página, se reusa la evidencia ya publicada.
+            [ "$GITHUB_EVENT_NAME" != workflow_run ] || exit 1
+            echo "::warning::No hay evidencia vigente; se reusa la ya publicada."
+            for f in report.json verify-log.txt; do
+              curl -fsSL "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/$f" -o "site/$f"
+            done
           fi
-      - if: steps.ev.outputs.ok == 'true'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+          test -s site/report.json && test -s site/verify-log.txt
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: site
 
   deploy:
     needs: build
-    if: needs.build.outputs.ok == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:

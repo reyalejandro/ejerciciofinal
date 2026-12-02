@@ -179,7 +179,7 @@ cd jenkins-docker-ec2-pipeline
     var t=d.tests,p=t.filter(function(x){return x.passed}).length,time=t.reduce(function(a,x){return a+x.time},0);
     var stats=el('div',null,'stats');
     stats.append(stat(p+' / '+t.length,'JUnit tests passed',p===t.length?'pass':'fail'),stat(time.toFixed(3)+' s','test time'),
-      stat(String(d.commit),'commit'),stat(String(d.generated).slice(0,10),'generated (UTC)'));
+      stat(String(d.commit),'commit'));
     var table=el('table');table.append(el('caption','JUnit test cases of this CI run'),row(['Class','Test','Result','Time'],'th'));
     t.forEach(function(x){table.append(row([el('td',x.class),el('td',x.name),el('td',x.passed?'passed':'failed',x.passed?'pass':'fail'),el('td',x.time.toFixed(3)+' s')]))});
     var wrap=el('div',null,'scroll');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','JUnit test cases');wrap.append(table);
